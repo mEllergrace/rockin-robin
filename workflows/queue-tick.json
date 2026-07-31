@@ -1,0 +1,38 @@
+{
+  "id": "queue-tick",
+  "kind": "working",
+  "purpose": "Queue runner tick: planTick / detectCompletions / reconcileLiveSet",
+  "source": "docs/design/queue-runner.md",
+  "inputs": [
+    {
+      "name": "in/settings.json",
+      "from": "engine"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/dispatch.json",
+      "hook": "dispatch-made"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "no unblocked step remains or the queue is disarmed",
+    "endedBy": "owner",
+    "intervalMs": 60000
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  }
+}

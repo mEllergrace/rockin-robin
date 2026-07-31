@@ -1,0 +1,20 @@
+{
+  "id": "mapping-consensus",
+  "kind": "working",
+  "purpose": "Reconcile verification against counters and set the entry's status. States reviewer INDEPENDENCE rather than implying it from a count - reviewers sharing an account, model or image are reported as correlated, so agreement is not read as stronger evidence than it is",
+  "source": "AKCM VISION: hand to at least 2 other AI systems, cycle until consensus per mapping",
+  "inputs": [
+    { "name": "in/counter.json", "from": "expert-counter" },
+    { "name": "in/control.json", "from": "orchestrator" }
+  ],
+  "outputs": [
+    { "name": "out/consensus.json", "hook": "mapping-consensus-reached" },
+    { "name": "out/status.json", "hook": null }
+  ],
+  "loop": {
+    "until": "reviewers converge on a per-mapping verdict AND the independence of those reviewers is stated",
+    "endedBy": "owner"
+  },
+  "escalation": { "on": ["failed", "blocked", "needs-human"], "to": "orchestrator" },
+  "requires": ["mapping-countered"]
+}

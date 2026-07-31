@@ -1,0 +1,37 @@
+{
+  "id": "vision-to-plan",
+  "kind": "working",
+  "purpose": "Vision -> epics -> steps generation",
+  "source": "docs/design/vision-to-completion-loop.md",
+  "inputs": [
+    {
+      "name": "in/vision.md",
+      "from": "project"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/plan.json",
+      "hook": "plan-ready"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "every epic has generated steps",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  }
+}

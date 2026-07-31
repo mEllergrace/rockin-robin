@@ -1,0 +1,20 @@
+{
+  "id": "expert-counter",
+  "kind": "testing",
+  "purpose": "Adversarial counter: peer experts try to REFUTE the verified mapping - a stretched requirement, a mechanism that does not actually enforce, a claim another primitive already covers. A counter must itself be evidence-backed; disagreement without a demonstration is not a refutation",
+  "source": "owner 2026-07-30: the remotes verify AND counter; adversarial feedback is for hardening, but the method must stay empirical",
+  "inputs": [
+    { "name": "in/verification.json", "from": "expert-verify" },
+    { "name": "in/control.json", "from": "orchestrator" }
+  ],
+  "outputs": [
+    { "name": "out/counter.json", "hook": "mapping-countered" },
+    { "name": "out/status.json", "hook": null }
+  ],
+  "loop": {
+    "until": "every peer expert has either produced an evidence-backed refutation or recorded that it found none",
+    "endedBy": "condition"
+  },
+  "escalation": { "on": ["failed", "blocked", "needs-human"], "to": "orchestrator" },
+  "requires": ["mapping-verified"]
+}

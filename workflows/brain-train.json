@@ -1,0 +1,38 @@
+{
+  "id": "brain-train",
+  "kind": "working",
+  "purpose": "brain-refine -> brain-export -> LoRA train -> adapter -> benchmark",
+  "source": "scripts/brain-train.sh",
+  "inputs": [
+    {
+      "name": "in/dataset.json",
+      "from": "brain-export"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/adapter.json",
+      "hook": "adapter-ready"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "the benchmark rises versus the previous adapter",
+    "endedBy": "condition",
+    "maxRounds": 3
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  }
+}

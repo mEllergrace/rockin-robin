@@ -1,0 +1,37 @@
+{
+  "id": "playtest-refine",
+  "kind": "testing",
+  "purpose": "Refine playtest criteria from real signal",
+  "source": "docs/design/playtest-refinement-cadence.md + GH #8",
+  "inputs": [
+    {
+      "name": "in/signal.json",
+      "from": "playtest"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/criteria.json",
+      "hook": "criteria-refined"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "proposed criteria are approved or rejected by a human",
+    "endedBy": "owner"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  }
+}

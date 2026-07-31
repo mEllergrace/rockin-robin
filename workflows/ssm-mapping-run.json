@@ -1,0 +1,19 @@
+{
+  "id": "ssm-mapping-run",
+  "kind": "working",
+  "purpose": "Run the Security-Standards-Mapping factory to produce a CANDIDATE AKCM mapping (ATF requirement -> kernel primitive), carrying the factory's own per-result evidence records",
+  "source": "CloudSecurityAlliance-Internal/Security-Standards-Mapping (engine B2 supportive + CSA gap translation is the standing default)",
+  "inputs": [
+    { "name": "in/mapping_request.json", "from": "orchestrator" },
+    { "name": "in/control.json", "from": "orchestrator" }
+  ],
+  "outputs": [
+    { "name": "out/mapping_candidate.json", "hook": "mapping-candidate" },
+    { "name": "out/status.json", "hook": null }
+  ],
+  "loop": {
+    "until": "the factory emits a candidate mapping with its evidence record attached",
+    "endedBy": "condition"
+  },
+  "escalation": { "on": ["failed", "blocked", "needs-human"], "to": "orchestrator" }
+}

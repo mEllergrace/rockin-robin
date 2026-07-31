@@ -1,0 +1,38 @@
+{
+  "id": "rr-round",
+  "kind": "working",
+  "purpose": "Rockin-Robin round: CONTRIBUTE -> SYNTHESIZE -> REVIEW -> DONE",
+  "source": "packages/core/src/rockinRobin.ts",
+  "inputs": [
+    {
+      "name": "in/control-item.json",
+      "from": "orchestrator"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/mapping.json",
+      "hook": "mapping-ready"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "consensus threshold met or max rounds exhausted",
+    "endedBy": "condition",
+    "maxRounds": 3
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  }
+}

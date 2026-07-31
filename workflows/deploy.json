@@ -1,0 +1,40 @@
+{
+  "id": "deploy",
+  "kind": "working",
+  "purpose": "Build and restart so the running process IS the committed code",
+  "source": "CLAUDE.md step 6 DEPLOY BEFORE ANY LIVE TEST",
+  "inputs": [
+    {
+      "name": "in/commit.json",
+      "from": "fix-apply"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/deployed.json",
+      "hook": "deployed"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "process start-time is newer than the commit time",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "fix-committed"
+  ]
+}

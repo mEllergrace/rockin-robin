@@ -1,0 +1,37 @@
+{
+  "id": "atpsiege-devloop",
+  "kind": "testing",
+  "purpose": "Autonomous play -> ux/bio/arch review rounds",
+  "source": "memory: project_atpsiege_devloop",
+  "inputs": [
+    {
+      "name": "in/build.json",
+      "from": "project"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/review.json",
+      "hook": "play-review"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "the milestone round is reached",
+    "endedBy": "owner"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  }
+}

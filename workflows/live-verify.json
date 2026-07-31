@@ -1,0 +1,40 @@
+{
+  "id": "live-verify",
+  "kind": "testing",
+  "purpose": "Re-verify through the real UI, on every divergent code path",
+  "source": "CLAUDE.md step 6 + the GH #58 incident",
+  "inputs": [
+    {
+      "name": "in/deployed.json",
+      "from": "deploy"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/verification.json",
+      "hook": "verified-live"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "every path that reaches the fixed behaviour is re-verified",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "deployed"
+  ]
+}

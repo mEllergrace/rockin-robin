@@ -1,0 +1,37 @@
+{
+  "id": "agent-comms-relay",
+  "kind": "working",
+  "purpose": "Dual-agent alternation via a shared comms file",
+  "source": "memory: project_rtl_sdr",
+  "inputs": [
+    {
+      "name": "in/agent_comms.json",
+      "from": "peer"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/reply.json",
+      "hook": "peer-replied"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "the peer signals done",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  }
+}

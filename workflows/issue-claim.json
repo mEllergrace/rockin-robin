@@ -1,0 +1,43 @@
+{
+  "id": "issue-claim",
+  "kind": "working",
+  "purpose": "Claim the issue before any fix work \u2014 hard gate, multi-instance backlog",
+  "source": "CLAUDE.md step 6 CLAIM BEFORE WORKING",
+  "inputs": [
+    {
+      "name": "in/issue.json",
+      "from": "issue-file"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/claim.json",
+      "hook": "issue-claimed"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "claim script exits 0",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "already-claimed",
+      "gh-error"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "issue-filed"
+  ],
+  "gates": [
+    "claim-script-exit-0"
+  ]
+}

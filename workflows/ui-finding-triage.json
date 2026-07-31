@@ -1,0 +1,40 @@
+{
+  "id": "ui-finding-triage",
+  "kind": "testing",
+  "purpose": "Record each finding in the living checklist with dated evidence",
+  "source": "CLAUDE.md testing loop step 2",
+  "inputs": [
+    {
+      "name": "in/findings.json",
+      "from": "ui-test-sweep"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/checklist-delta.json",
+      "hook": "checklist-updated"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "every finding is working/broken/fixed/untested with evidence",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "ui-findings-ready"
+  ]
+}

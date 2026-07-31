@@ -1,0 +1,40 @@
+{
+  "id": "issue-close",
+  "kind": "working",
+  "purpose": "Close the issue with the fixing sha and live evidence",
+  "source": "CLAUDE.md step 6",
+  "inputs": [
+    {
+      "name": "in/verification.json",
+      "from": "live-verify"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/closed.json",
+      "hook": "issue-closed"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "issue closed with sha + verification evidence",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "verified-live"
+  ]
+}

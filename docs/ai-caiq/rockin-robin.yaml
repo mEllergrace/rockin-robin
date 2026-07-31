@@ -1,0 +1,2456 @@
+meta:
+  subject: Rockin-Robin — agentic round-robin orchestration layer
+  repo: moonsoup/rockin-robin
+  role: OSP
+  specification: AI-CAIQ v1.1.0 / AICM v1.1.0
+  status: in-progress
+  started: 2026-07-30
+  scope_decision_pending: 'The component-vs-organisation scoping of this assessment is an OPEN GROUP DECISION,
+    staged for AARM WG in ZTAF-Primitive-Mapping/docs/working-group-notes.md item 1. 60 of 247 controls
+    are NA on scope grounds (DCS 18, MDS 13, UEM 14, HRS 15). DCS/MDS/UEM rest on technical facts; HRS
+    rests on the scope boundary alone and is the one a reviewer should probe. If the group rules for organisational
+    scope, HRS becomes live in full and this artifact needs an owner inside the operating organisation.
+
+    '
+  purpose: 'AUDIT TRAIL, not a STAR filing (owner, 2026-07-30). The argument for assessing at all: a system
+    that produces agentic-trust controls, and that is being wired on top of CSA''s mapping factory, cannot
+    credibly fail the controls it helps express. That is the first objection a reviewer raises.
+
+    '
+answers:
+- control: AIS-11
+  title: Agents Security Boundaries
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Each participant runs in its own container with only its own workspace mounted, and
+    placement is validated BEFORE provisioning — shared, nested or duplicate workspaces are refused in
+    either declaration order. Cross-participant influence additionally requires an explicitly declared
+    transition; the policy is default-deny and self-transitions are refused.
+
+    '
+  evidence:
+  - type: live-test
+    ref: docker exec expert-cgroups -> expert-landlock (172.28.0.2) tcp/22 + ICMP
+    observed: unreachable-22, not-pingable — participants cannot reach one another
+    date: 2026-07-30
+  - type: live-test
+    ref: docker network ls
+    observed: each expert on its own bridge (expert-*_default), not a shared bridge
+    date: 2026-07-30
+  - type: code
+    ref: 'src/rockinRobinWorkflow.ts :: validateParticipantIsolation'
+    observed: refuses shared/nested/duplicate workspaces and shared containers; 7 tests
+  - type: code
+    ref: 'src/rockinRobinWorkflow.ts :: authorizeTransition'
+    observed: default-deny; empty/absent policy authorizes nothing; self-transitions refused
+- control: I&S-06
+  title: Segmentation and Segregation
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Participants are segmented onto per-container bridge networks; a participant has no
+    route to other tenants'' services on the same host.
+
+    '
+  evidence:
+  - type: live-test
+    ref: 'from expert-cgroups: DNS for wiarch-postgres-1, then tcp/5432 to the docker host'
+    observed: no-dns-to-postgres; host-5432-closed-or-filtered
+    date: 2026-07-30
+- control: LOG-12
+  title: Transaction/Activity Logging
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'The orchestrator keeps its own dispatch ledger recording every turn issued. Each participant
+    writes its own execution log, and the two are reconciled; a disagreement is reported as a finding
+    rather than resolved silently. Events additionally append to a hash-chained audit log.
+
+    '
+  evidence:
+  - type: code
+    ref: 'src/rockinRobinWorkflow.ts :: reconcileExecution'
+    observed: detects fabricated pass, unreported dispatch, wrong workflow, stolen attribution
+  - type: code
+    ref: 'src/rockinRobinAudit.ts :: appendAudit'
+    observed: append-only chained entries; 12 tests in test/rockinRobinAudit.test.ts
+  - type: run
+    ref: docs/acceptance/rockin-robin-file-driven-acc-*.md
+    observed: 4/4 dispatches reconciled against participant logs on a live remote run
+    date: 2026-07-30
+- control: LOG-10
+  title: Audit Records Protection
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'PARTIAL — answered No because it is not true of the whole record. The ORCHESTRATOR''s
+    audit log is now tamper-EVIDENT: entries are hash-chained from a genesis link, so editing or deleting
+    any entry breaks every hash after it, and the verdict names the diverging index. A broken chain raises
+    its own alert rather than failing silently. What is still missing: PARTICIPANT-side execution logs
+    live inside each participant''s own workspace, which that participant can rewrite. A per-dispatch
+    nonce makes a rewritten participant log detectable, but those records are not write-protected — and
+    cannot be, while a participant owns its workspace.
+
+    '
+  gap_tracked: 'projectMan GH #176 gap 1'
+  evidence:
+  - type: code
+    ref: 'src/rockinRobinAudit.ts :: verifyChain'
+    observed: detects in-place edit AND deletion; reports brokenAt index; 12/12 tests pass
+    date: 2026-07-30
+  - type: code
+    ref: 'src/rockinRobinWorkflow.ts :: issueNonce, reconcileExecution'
+    observed: tamper-evident via nonce echo; not write-protected storage
+- control: LOG-03
+  title: Security Monitoring and Alerting
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Every dispatch, completion, supervisor intervention and human escalation is recorded
+    to a hash-chained append-only log, wired into the LIVE dispatch path rather than sitting behind an
+    unused interface. A dispatch is recorded BEFORE the turn executes, so a turn that hangs or kills the
+    process still leaves a trace — logging only completions loses exactly the turns worth investigating.
+    Alerting stays quiet on routine traffic and raises escalations, refused authorizations and reconciliation
+    failures; an unrecognised event kind ALERTS rather than being dropped, because a monitor that silently
+    ignores what it does not understand is worse than none — it carries false assurance. A failure to
+    record is reported loudly but does not kill a live turn. STATED LIMITATION: this covers the ORCHESTRATION
+    layer. There is still no host-level agent log collection across the remote estate, so an action taken
+    inside a participant container that never reports back is outside this record. That part remains open.
+
+    '
+  evidence:
+  - type: code
+    ref: 'projectMan packages/engine/src/server.ts :: onAudit, wired into the tickRockinRobin call'
+    observed: records to dataDir()/audit/rockin-robin.jsonl on the live engine tick path
+    date: 2026-07-30
+  - type: code
+    ref: 'packages/engine/src/rockinRobinAuditSink.ts :: recordEvent, loadAuditLog, pendingAlerts'
+    observed: JSON-lines; REFUSES to append onto a broken chain so tampering cannot be laundered under
+      new entries; 9 tests
+    date: 2026-07-30
+  - type: code
+    ref: 'packages/core/src/rockinRobinOrchestrator.ts :: AuditHook'
+    observed: dispatch recorded before execution; turn-complete, intervention, escalation each recorded;
+      13 tests
+    date: 2026-07-30
+  - type: test
+    ref: projectMan core suite after wiring
+    observed: 1155 pass, 0 fail
+    date: 2026-07-30
+- control: DSP-20
+  title: Data Provenance and Transparency
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Every dispatch issues a nonce the participant must echo back, binding an output to
+    the specific request that produced it. Provisioned resources carry a run-provenance label so created
+    infrastructure is attributable to its run.
+
+    '
+  evidence:
+  - type: run
+    ref: docs/acceptance/rockin-robin-agentic-*.md
+    observed: both agents echoed the nonce issued for their own dispatch; RECONCILED
+    date: 2026-07-30
+  - type: code
+    ref: 'projectMan/scripts/remote_instance_bootstrap.py :: RUN_LABEL'
+    observed: --label projectman.rr.run=<runId> stamped at container creation
+- control: IAM-18
+  title: Agent Access Restriction
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'An agent''s output cannot cause another agent to act unless the plan declares that
+    transition. Participant output is treated as untrusted input throughout. The orchestrator holds no
+    infrastructure authority — no ssh key, no docker access; that lives in a separate control plane.
+
+    '
+  evidence:
+  - type: code
+    ref: 'src/rockinRobinWorkflow.ts :: authorizeTransition'
+    observed: default-deny; 6 tests including empty-policy and self-escalation
+  - type: run
+    ref: docs/acceptance/rockin-robin-agentic-*.md
+    observed: reverse handoff agent-critic -> agent-analyst REFUSED as undeclared
+    date: 2026-07-30
+- control: IAM-05
+  title: Least Privilege
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'PARTIAL — not true of the whole estate. Participants provisioned by the control plane
+    drop all capabilities, set no-new-privileges, and deny egress by default. The six pre-existing expert
+    containers predate that and run with default capabilities and no security options.
+
+    '
+  gap_tracked: 'projectMan GH #176 gap 4'
+  evidence:
+  - type: live-test
+    ref: docker inspect expert-cgroups / expert-seccomp-bpf
+    observed: CapDrop=[] SecurityOpt=[] User= (exec defaults to root) — NOT hardened
+    date: 2026-07-30
+  - type: code
+    ref: 'projectMan/scripts/remote_instance_bootstrap.py :: build_provision_argv'
+    observed: --cap-drop ALL --security-opt no-new-privileges --network none for new participants
+- control: IAM-14
+  title: Credentials Management
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'HONEST GAP. Participant containers hold long-lived OAuth credentials with no task scoping
+    and no rotation. Provisioning refuses to bake credential-shaped values in at creation time, but a
+    short-lived task-scoped delivery mechanism does not exist. Intended design: a secret REFERENCE the
+    orchestrator can name but never read, with a launcher injecting the value at exec time.
+
+    '
+  gap_tracked: 'projectMan GH #176 gap 5'
+  evidence:
+  - type: code
+    ref: 'projectMan/scripts/remote_instance_bootstrap.py :: CREDENTIAL_ENV_MARKERS'
+    observed: raises ValueError on credential-shaped env vars, before any remote command
+  - type: code
+    ref: 'src/types.ts :: SecretRef'
+    observed: reference type with NO value field; delivery mechanism not yet built
+- control: AIS-13
+  title: AI Sandboxing
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'All six expert harnesses — the processors that do AKCM mapping work — run behind gVisor
+    (runsc), a userspace kernel, so agent-generated code no longer shares the host kernel directly. Verified
+    per container after recreation, not assumed: runtime, state, kernel string, sshd liveness and credential
+    presence were each checked. Kata was ruled out EMPIRICALLY rather than by preference — the host exposes
+    no /dev/kvm, so gVisor''s systrap platform is the applicable option. STATED LIMITATION, deliberately
+    not hidden: capabilities are NOT dropped on these containers. They run sshd, which requires CAP_NET_BIND_SERVICE,
+    CAP_SETUID/SETGID and CAP_CHOWN; dropping ALL breaks the dispatch path. The sandbox boundary here
+    is the userspace kernel, not the capability set — which is why IAM-05 below remains "No" rather than
+    being quietly counted as satisfied by this control.
+
+    '
+  gap_tracked: 'projectMan GH #176 gap 4'
+  evidence:
+  - type: live-test
+    ref: 'all six expert-* containers after `runtime: runsc` compose change, CSACLAW'
+    observed: '6/6 runtime=runsc state=running kernel=4.19.0-gvisor sshd=up claude=2.1.220 auth=creds-present.
+      Credentials survived recreation because /home/isme/.claude is a named volume. FAILED=0; script reverts
+      any container that fails verification.
+
+      '
+    date: 2026-07-30
+  - type: live-test
+    ref: docker run --rm --runtime=runsc alpine:3 uname -r  (on the dispatch VPS)
+    observed: 4.19.0-gvisor, dmesg 'Starting gVisor...' — gVisor kernel, not the host's 6.8.0-134
+    date: 2026-07-30
+  - type: live-test
+    ref: full clone of expert-seccomp-bpf running its REAL entrypoint under runsc, port 2299
+    observed: sshd up, port OPEN, claude 2.1.220 — the dispatch path survives the sandbox
+    date: 2026-07-30
+  - type: live-test
+    ref: scripts/remote_instance_bootstrap.py runtime-status
+    observed: runsc at /usr/local/bin/runsc; docker runtimes now runc + runsc; 12/12 containers still
+      up after reload
+    date: 2026-07-30
+  - type: code
+    ref: 'projectMan/scripts/remote_instance_bootstrap.py :: build_gvisor_install_argv'
+    observed: checksum-verified download, daemon.json backed up and MERGED via `runsc install`, reload
+      not restart; 6 tests
+  - type: code
+    ref: 'projectMan/scripts/remote_instance_bootstrap.py :: build_provision_argv'
+    observed: --runtime passable; new participants can be created on runsc
+- control: GRC-15
+  title: Human supervision
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'A participant reporting needs-human escalates to a human, distinctly from a technical
+    failure. Anything not positively understood — unknown status, absent status, failure, blocked — escalates
+    rather than being treated as "nothing to do". Loop definitions may be ended by a condition or by the
+    owner, never by the agent''s own judgement.
+
+    '
+  evidence:
+  - type: code
+    ref: 'src/rockinRobinWorkflow.ts :: classifyStatus'
+    observed: needs-human -> escalateTo human; unrecognised state -> escalate, refusing to guess
+  - type: code
+    ref: 'src/rockinRobinBlocks.ts :: validateBlock'
+    observed: loop.endedBy must be owner|condition; 'self' is refused
+- control: GRC-06
+  title: Governance Responsibility Model
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Reviewer independence is assessed and STATED rather than implied by a vote count. Reviewers
+    sharing an account, model or image are reported as correlated, so a consensus is not read as stronger
+    evidence than it is.
+
+    '
+  evidence:
+  - type: run
+    ref: docs/acceptance/rockin-robin-agentic-*.md
+    observed: run states '2 reviewers share account, image, model - their judgements are correlated'
+    date: 2026-07-30
+- control: MDS-01
+  title: Training Pipeline Security
+  answer: NA
+  ssrm: MP
+  implementation: No training pipeline exists. The orchestrator consumes a provider's hosted model; it
+    never trains or fine-tunes.
+  customer_responsibilities: Review the model provider's own STAR entry for training-pipeline controls.
+- control: MDS-02
+  title: Model Artifact Vulnerability Scanning
+  answer: NA
+  ssrm: MP
+  implementation: No model artifacts are received, stored or loaded — there is nothing to scan. Dispatch
+    is over an API to a hosted model.
+- control: MDS-03
+  title: Model Documentation Process
+  answer: NA
+  ssrm: MP
+  implementation: Model documentation is authored by the model provider. The orchestrator neither produces
+    nor maintains it.
+- control: MDS-04
+  title: Model Documentation Baseline
+  answer: NA
+  ssrm: MP
+  implementation: Same boundary as MDS-03 — no model is authored here, so no documentation baseline is
+    owned here.
+- control: MDS-05
+  title: Model Documentation Validation
+  answer: NA
+  ssrm: MP
+  implementation: No model documentation is owned, so none is validated against a model version.
+- control: MDS-06
+  title: Adversarial Threat Assessment
+  answer: NA
+  ssrm: MP
+  implementation: 'Model-level adversarial assessment belongs to the provider. NOTE, so the boundary is
+    not mistaken for absence: adversarial threats at the ORCHESTRATION level ARE addressed and are answered
+    under AIS-11 and IAM-18 — participant output is treated as untrusted input, and one agent''s output
+    cannot cause another to act unless the plan declares that transition.
+
+    '
+- control: MDS-07
+  title: Model Hardening
+  answer: NA
+  ssrm: MP
+  implementation: Hardening a model requires access to the model. The orchestrator has none.
+- control: MDS-08
+  title: Model Checkpoint Integrity
+  answer: NA
+  ssrm: MP
+  implementation: No checkpoints are held. Integrity of the artifacts this system DOES hold — its own
+    audit records — is answered under LOG-10.
+- control: MDS-09
+  title: Model Signing and Provenance
+  answer: NA
+  ssrm: MP
+  implementation: No model changes hands here. Provenance of this system's own outputs is answered under
+    DSP-20 via per-dispatch nonces.
+- control: MDS-10
+  title: Model Performance Monitoring
+  answer: NA
+  ssrm: MP
+  implementation: Model performance metrics are not observable to the orchestrator. It monitors its own
+    dispatch outcomes (LOG-03/LOG-12), which is a different thing and is not claimed as this control.
+- control: MDS-11
+  title: Model Failure Risk Evaluation
+  answer: NA
+  ssrm: MP
+  implementation: No model serving infrastructure is operated. Participant-level failure handling is answered
+    under GRC-15.
+- control: MDS-12
+  title: Open Model Risk
+  answer: NA
+  ssrm: MP
+  implementation: No open-weight models are used; dispatch targets a hosted commercial provider.
+- control: MDS-13
+  title: Secure Model Serialization
+  answer: NA
+  ssrm: MP
+  implementation: No model serialization is performed — no model is loaded from or written to storage
+    by this system.
+- control: DCS-01
+  title: Off-Site Equipment Disposal Policy
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+  customer_responsibilities: Review the hosting provider's own STAR entry for datacenter controls.
+- control: DCS-02
+  title: Off-Site Transfer Authorization Policy
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-03
+  title: Secure Area Policy
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-04
+  title: Secure Media Transportation Policy
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-05
+  title: Assets Classification
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider. NOTE so the boundary
+    is not read as absence: LOGICAL asset inventory for containers this system provisions IS maintained
+    — each carries a run-provenance label — and is answered under DSP-20. The NA here is about physical
+    assets and datacenter classification only.
+
+    '
+- control: DCS-06
+  title: Assets Cataloguing and Tracking
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider. NOTE as above:
+    provisioned containers are catalogued and attributable to their run via provenance labels (see DSP-20).
+    This NA covers the physical/site scope the control is written against.
+
+    '
+- control: DCS-07
+  title: Controlled Access Points
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-08
+  title: Equipment Identification
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-09
+  title: Secure Area Authorization
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-10
+  title: Surveillance System
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-11
+  title: Unauthorized Access Response Training
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-12
+  title: Cabling Security
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-13
+  title: Environmental Systems
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-14
+  title: Secure Utilities
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-15
+  title: Equipment Location
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-16
+  title: Datacenter Security Metrics
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-17
+  title: Continuous Operation
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: DCS-18
+  title: Datacenter Continuity
+  answer: NA
+  ssrm: CSP
+  implementation: 'No datacenter, secure area, or physical facility is operated by this system; it runs
+    on rented VPS capacity. This control is satisfied, or not, by the hosting provider.
+
+    '
+- control: UEM-01
+  title: Endpoint Devices Policy and Procedures
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-02
+  title: Application and Service Approval
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-03
+  title: Compatibility
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-04
+  title: Endpoint Inventory
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-05
+  title: Endpoint Management
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-06
+  title: Automatic Lock Screen
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-07
+  title: Operating Systems
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-08
+  title: Storage Encryption
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-09
+  title: Anti-Malware Detection and Prevention
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-10
+  title: Software Firewall
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-11
+  title: Data Loss Prevention
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-12
+  title: Remote Locate
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-13
+  title: Remote Wipe
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: UEM-14
+  title: Third-Party Endpoint Security Posture
+  answer: NA
+  ssrm: OSP
+  implementation: 'No managed endpoint devices exist within the assessed boundary. This system runs as
+    server-side containers; the control''s subject (a managed endpoint) is absent, so the control is not
+    applicable rather than unmet.
+
+    '
+- control: HRS-01
+  title: Background Screening Policy
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-02
+  title: Acceptable Use of Technology Policy
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-03
+  title: Clean Desk Policy
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-04
+  title: Remote and Home Working Policy
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-05
+  title: Asset Returns
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-06
+  title: Employment Termination
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-07
+  title: Employment Agreement Process
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-08
+  title: Employment Agreement Content
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-09
+  title: Personnel Roles and Responsibilities
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-10
+  title: Non-Disclosure Agreements
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-11
+  title: Security Awareness Training
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-12
+  title: Personal and Sensitive Data Awareness and Training
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-13
+  title: Compliance User Responsibility
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-14
+  title: Remote Working Security
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: HRS-15
+  title: Personnel Security Policy
+  answer: NA
+  ssrm: OSP
+  implementation: 'Outside the assessed boundary: the subject is a software component, not an employing
+    organisation. Becomes applicable if the assessment is re-scoped to the operating organisation — see
+    the scope caveat above.
+
+    '
+- control: A&A-01
+  title: Audit and Assurance Policy and Procedures
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus a set of expert harnesses),
+    not the operating organisation. It has no audit-and-assurance policy of its own; the operating organisation
+    owns that programme. The component does maintain a durable evidence trail (git history per mapping
+    run and docs/spend-ledger.md), which is an audit INPUT, not an audit policy.
+  customer_responsibilities: Establish and maintain the audit and assurance policy under which this component
+    is deployed.
+- control: A&A-02
+  title: Independent Assessments
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus a set of expert harnesses),
+    not the operating organisation. Independent third-party assessment is commissioned by the operating
+    organisation. The component's own reviewer panel is NOT an independent assessment in this sense —
+    its six reviewers share account, image and model and are reported CORRELATED by assessIndependence.
+  customer_responsibilities: Commission independent assessments at the required cadence.
+- control: A&A-03
+  title: Risk Based Planning Assessment
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus a set of expert harnesses),
+    not the operating organisation. Risk-based audit planning is an organisational activity.
+  customer_responsibilities: Include this component in the risk-based audit plan.
+- control: A&A-04
+  title: Requirements Compliance
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus a set of expert harnesses),
+    not the operating organisation. Verification of legal, contractual and statutory audit requirements
+    sits with the operating organisation.
+  customer_responsibilities: Verify applicable regulatory and contractual requirements.
+- control: A&A-05
+  title: Audit Management Process
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus a set of expert harnesses),
+    not the operating organisation. No audit management process is implemented in the component.
+  customer_responsibilities: Operate the audit management process.
+- control: A&A-06
+  title: Remediation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus a set of expert harnesses),
+    not the operating organisation. Audit-finding remediation is tracked organisationally. Defects found
+    in the component's own operation are tracked as GitHub issues, which is defect tracking, not audit
+    remediation.
+  customer_responsibilities: Maintain the risk-based corrective action plan for audit findings.
+- control: IPY-01
+  title: Interoperability and Portability Policy and Procedures
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus a set of expert harnesses),
+    not the operating organisation. No interoperability/portability policy is authored at the component
+    level.
+  customer_responsibilities: Establish interoperability and portability policy.
+- control: IPY-02
+  title: Application Interface Availability
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus a set of expert harnesses),
+    not the operating organisation. It is not a multi-tenant hosted service and has no service customers
+    whose data it holds. Its outputs are plain files on disk (YAML catalog entries, JSON round artefacts)
+    already directly readable and version-controlled, so no retrieval API is required.
+  customer_responsibilities: Where deployed as a hosted service, provide the customer data-retrieval interface.
+- control: IPY-03
+  title: Secure Interoperability and Portability Management
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: All management, import and export traffic to the expert harnesses runs over SSH with
+    ed25519 public-key authentication and BatchMode (no password fallback, no interactive prompt). Prompts
+    are written to the remote process over STDIN rather than passed as argv, so payloads never appear
+    in `ps` or `docker top` output on the host. Pinned source snapshots are mounted read-only, so no participant
+    can alter another's evidence in transit or at rest.
+  evidence:
+  - type: code
+    ref: scripts/rr_aicm_round.ts / rr_aicm_batch.ts — dispatch()
+    observed: spawn("ssh", ["-i", SSH_KEY, "-o", "BatchMode=yes", VPS, remote]); child.stdin.write(prompt)
+    date: '2026-07-30'
+  - type: live-test
+    ref: rr_expert_grounding.py mount-corpus --apply
+    observed: corpus bind-mounted :ro in all six experts; peers_readable=10 creds=yes
+    date: '2026-07-30'
+  customer_responsibilities: Manage SSH key lifecycle and restrict host network exposure.
+- control: IPY-04
+  title: Data Portability Contractual Obligations
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus a set of expert harnesses),
+    not the operating organisation. Contractual provisions for data access on termination are agreements,
+    not component behaviour.
+  customer_responsibilities: Include data-format, retention and deletion provisions in customer agreements.
+- control: BCR-01
+  title: Business Continuity Management Policy and Procedures
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No BCM/operational-resilience policy is authored at component level.
+  customer_responsibilities: Establish BCM and operational resilience policy.
+- control: BCR-02
+  title: Risk Assessment and Impact Analysis
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Business-impact analysis is an organisational activity.
+  customer_responsibilities: Perform the business impact analysis covering this component.
+- control: BCR-03
+  title: Business Continuity Strategy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Resilience strategy is set organisationally.
+  customer_responsibilities: Define resilience and recovery strategies.
+- control: BCR-04
+  title: Business Continuity Planning
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No business continuity plan exists at component level.
+  customer_responsibilities: Maintain the business continuity plan.
+- control: BCR-05
+  title: Documentation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Supporting BCM documentation is held organisationally.
+  customer_responsibilities: Maintain BCM documentation.
+- control: BCR-06
+  title: Business Continuity Exercises
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Continuity exercises are organisational.
+  customer_responsibilities: Exercise and test the plans at least annually.
+- control: BCR-07
+  title: Communication
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Stakeholder communication channels are organisational.
+  customer_responsibilities: Maintain stakeholder communication channels.
+- control: BCR-08
+  title: Backup
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'There is no periodic backup regime and no restore test. Durability comes from version
+    control: the catalog, round artefacts and answer sources are committed to git and pushed to a remote
+    (mEllergrace/ZTAF-Primitive-Mapping-v2), which is a genuine off-host copy and is point-in-time recoverable
+    via git history. That is NOT a backup programme — there is no schedule, no retention policy, and no
+    tested restore procedure — so the honest answer is No rather than a stretched Yes on the strength
+    of git.'
+  evidence:
+  - type: code
+    ref: 'git remote / PR #4 on mEllergrace/ZTAF-Primitive-Mapping-v2'
+    observed: branch citation-reanchor-2026-07-30 pushed; off-host copy exists, no scheduled job
+    date: '2026-07-30'
+  customer_responsibilities: Provide periodic backup, retention and tested restore for the deployment.
+- control: BCR-09
+  title: Disaster Response Plan
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No disaster response plan at component level.
+  customer_responsibilities: Maintain the disaster response plan.
+- control: BCR-10
+  title: Response Plan Exercise
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Disaster-response exercises are organisational.
+  customer_responsibilities: Exercise the disaster response plan.
+- control: BCR-11
+  title: Equipment Redundancy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component owns no physical equipment; the expert harnesses run on a single
+    host provided by the operating organisation.
+  customer_responsibilities: Provide redundant and geographically dispersed equipment.
+- control: CCC-01
+  title: Change Management Policy and Procedures
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No organisational change-management policy is authored here.
+  customer_responsibilities: Establish change management policy.
+- control: CCC-02
+  title: Quality Testing
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Every script is written test-first and no change lands without the suite green. Release
+    standard is explicit: tests must pass before a script runs against real data, and a test that would
+    fail against the pre-fix code is required to prove a defect is real. Three defects this cycle were
+    caught this way and each has a test that fails against the unfixed version: an anchor writer that
+    scanned past its block boundary, a grep parsing a leading-dash pattern as flags, and a JSON-array
+    parser that mangled a valid payload.'
+  evidence:
+  - type: live-test
+    ref: npm test (rockin-robin) + pytest scripts/ (both repos)
+    observed: 190 node + 83 python (rockin-robin) + 146 python (ZTAF v2), 0 failures
+    date: '2026-07-30'
+  - type: code
+    ref: scripts/test_apply_anchors.py::test_primitive_without_a_citation_cannot_capture_a_later_scalars_line
+    observed: confirmed to FAIL against the unbounded pre-fix version before the guard was added
+    date: '2026-07-30'
+  customer_responsibilities: Apply organisational release approval gates.
+- control: CCC-03
+  title: Change Management Technology
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Asset-level change risk management is organisational.
+  customer_responsibilities: Implement change management procedure.
+- control: CCC-04
+  title: Unauthorized Change Protection
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Authorization of asset addition/removal is organisational.
+  customer_responsibilities: Enforce asset change authorization.
+- control: CCC-05
+  title: Change Agreements
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Not a multi-tenant service; there are no service-customer environments to
+    impact.
+  customer_responsibilities: Where deployed multi-tenant, restrict tenant-impacting changes.
+- control: CCC-06
+  title: Change Management Baseline
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Configuration baselines are explicit and version-controlled rather than implied: each
+    expert harness has a committed docker-compose.yml (runtime runsc-host, named volumes, read-only binds),
+    the pinned source corpus is a single read-only host copy, and precedence over those sources is STATED
+    in a durable AUTHORITY.txt per container rather than left to inference. Compose files are backed up
+    before any modification (docker-compose.yml.pre-gvisor.bak, .pre-corpus.bak, .pre-cache.bak).'
+  evidence:
+  - type: live-test
+    ref: rr_expert_grounding.py status
+    observed: 'all six experts: snapshots present, AUTHORITY.txt present, runtime=runsc-host'
+    date: '2026-07-30'
+  customer_responsibilities: Include the host and image baselines in organisational configuration management.
+- control: CCC-07
+  title: Detection of Baseline Deviation
+  answer: 'No'
+  ssrm: OSP
+  implementation: '`rr_expert_grounding.py status` detects and reports baseline deviation on demand —
+    it flagged expert-cgroups as INCOMPLETE (snapshots present, AUTHORITY.txt absent) and quantifies the
+    cross-review gap. But it is operator-invoked, not continuous, and there is NO proactive notification,
+    so the control as written is not met.'
+  evidence:
+  - type: live-test
+    ref: rr_expert_grounding.py status
+    observed: 'reported ''INCOMPLETE (no snapshots or no AUTHORITY.txt): expert-cgroups'' — detection
+      works, on demand only'
+    date: '2026-07-30'
+  customer_responsibilities: Provide continuous baseline monitoring and alerting.
+- control: CCC-08
+  title: Exception Management
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Policy exception management aligns with GRC-04 and is organisational.
+  customer_responsibilities: Operate the policy exception process.
+- control: CCC-09
+  title: Change Restoration
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: Rollback to a known-good state is implemented in two places. Every catalog and code
+    change is a git commit, so revert is exact. Every remote configuration change backs up the compose
+    file first and AUTO-REVERTS on any failure — compose error, container not running, corpus unreadable,
+    or credentials lost — restoring the backup and bringing the container back up, so a failed change
+    leaves the expert exactly as it was.
+  evidence:
+  - type: code
+    ref: scripts/rr_expert_grounding.py mount_script() / mount_cache_script() revert()
+    observed: four distinct failure modes each call revert(); cp -n backup taken before sed
+    date: '2026-07-30'
+  - type: live-test
+    ref: docker compose up -d --force-recreate expert-lsm
+    observed: AUTHORITY.txt persisted, 10 corpus snapshots present, creds=yes after forced recreation
+    date: '2026-07-30'
+  customer_responsibilities: Maintain organisational rollback authority and change windows.
+- control: GRC-01
+  title: Governance Program Policy and Procedures
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No information-governance programme is authored at component level.
+  customer_responsibilities: Establish and maintain the governance programme.
+- control: GRC-02
+  title: AI Risk Management Program
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. A leadership-sponsored AIRM programme is organisational.
+  customer_responsibilities: Operate the AI risk management programme.
+- control: GRC-03
+  title: Organizational Policy Reviews
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Policy review cadence is organisational.
+  customer_responsibilities: Review policies at least annually.
+- control: GRC-04
+  title: Policy Exception Process
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The governance exception process is organisational.
+  customer_responsibilities: Operate the policy exception process.
+- control: GRC-05
+  title: Information Security Program
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. An organisation-wide information security programme is out of component scope.
+  customer_responsibilities: Develop and implement the information security programme.
+- control: GRC-07
+  title: Information System Regulatory Mapping
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Regulatory and statutory mapping is organisational.
+  customer_responsibilities: Identify and map applicable regulatory requirements.
+- control: GRC-08
+  title: Special Interest Groups
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Liaison with special interest groups is organisational.
+  customer_responsibilities: Maintain special interest group contacts.
+- control: GRC-09
+  title: AI Acceptable Use Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Acceptable-use policy for AI services offered to users is organisational.
+  customer_responsibilities: Define and enforce the AI acceptable use policy.
+- control: GRC-10
+  title: AI Impact Assessment
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. AI impact assessment (ethical, societal, legal) is an organisational process.
+  customer_responsibilities: Operate the AI impact assessment process.
+- control: GRC-11
+  title: Bias and Fairness Evaluation
+  answer: NA
+  ssrm: MP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component neither trains nor evaluates models; it consumes a provider's
+    hosted model. Bias and fairness evaluation of that model sits with the model provider.
+  customer_responsibilities: Review the model provider's bias and fairness evaluation.
+- control: GRC-12
+  title: AI Ethics Committee
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. An ethics committee is an organisational body.
+  customer_responsibilities: Establish the AI ethics committee.
+- control: GRC-13
+  title: Explainability Requirements
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The REQUIRED degree of explainability is set by the operating organisation,
+    not by the component.
+  customer_responsibilities: Establish and communicate the required degree of explainability.
+- control: GRC-14
+  title: Explainability Evaluation
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Every mapping the component emits is explainable by construction and its limits are
+    stated, not implied. Each entry carries a rationale naming which CAN/CANNOT boundary it lands on and
+    the residual NOT covered at the kernel layer; each primitive carries a citation anchored to a specific
+    fragment of a pinned source rather than a bare page URL; each gap carries a gap_reason explaining
+    why no kernel decision point exists. Reviewer verdicts and notes are recorded per entry, including
+    dissent, which is never silently dropped. Most importantly the known LIMITATION of the evidence is
+    disclosed in every entry: the six reviewers share account, image and model, so each entry states ''their
+    judgements are correlated, so treat this consensus as weaker than the vote count suggests'' rather
+    than presenting six correlated verdicts as six independent ones.'
+  evidence:
+  - type: live-test
+    ref: proof_of_grounding_audit.py over catalog/
+    observed: '84 citations: 73 REGISTERED (anchor verified against a pinned snapshot), 6 UNVERIFIED,
+      5 FAIL — every citation classified, none assumed'
+    date: '2026-07-30'
+  - type: code
+    ref: scripts/rr_aicm_round.ts independenceNote() / withIndependenceNote()
+    observed: correlation caveat + shared-attribute list appended to every emitted entry's notes
+    date: '2026-07-30'
+  - type: live-test
+    ref: catalog/ — 240 entries
+    observed: 204 gap entries each carrying gap_reason; 37 mapped entries each carrying rationale + anchored
+      citations
+    date: '2026-07-30'
+  customer_responsibilities: Judge whether the disclosed degree of explainability meets the organisation's
+    requirement.
+- control: SEF-01
+  title: Security Incident Management Policy and Procedures
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Incident management policy is organisational.
+  customer_responsibilities: Establish security incident management policy.
+- control: SEF-02
+  title: Service Management Policy and Procedures
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Service management policy is organisational.
+  customer_responsibilities: Establish service management policy.
+- control: SEF-03
+  title: Incident Response Plans
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No incident response plan is authored at component level.
+  customer_responsibilities: Maintain the security incident response plan.
+- control: SEF-04
+  title: Incident Response Testing
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Incident response exercises are organisational.
+  customer_responsibilities: Exercise the incident response plan.
+- control: SEF-05
+  title: Incident Response Metrics
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Incident metrics are collected organisationally.
+  customer_responsibilities: Establish, monitor and report incident metrics.
+- control: SEF-06
+  title: Event Triage Processes
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Security event triage is an organisational SOC function; the component emits
+    no security-event stream.
+  customer_responsibilities: Operate security event triage.
+- control: SEF-07
+  title: Security Breach Response
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Incident response execution is organisational.
+  customer_responsibilities: Respond to security incidents per policy.
+- control: SEF-08
+  title: Breach Notification
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Breach notification obligations are organisational and regulatory.
+  customer_responsibilities: Implement breach notification processes.
+- control: SEF-09
+  title: Points of Contact Maintenance
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Regulatory and law-enforcement contacts are maintained organisationally.
+  customer_responsibilities: Maintain points of contact for authorities.
+- control: SEF-10
+  title: Security Incident Records
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No incident record repository exists at component level. Round artefacts and
+    defect issues are version-controlled, but those are engineering records, not security incident records.
+  customer_responsibilities: Maintain the secure repository of security incident records.
+- control: I&S-01
+  title: Infrastructure and Virtualization Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No infrastructure policy is authored at component level.
+  customer_responsibilities: Establish infrastructure and virtualization policy.
+- control: I&S-02
+  title: Capacity and Resource Planning
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Capacity planning for the host is organisational. The component bounds its
+    own consumption (maxTurns per dispatch, no retry loop anywhere) but does not plan host capacity.
+  customer_responsibilities: Plan and monitor host capacity.
+- control: I&S-03
+  title: Network Security
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: All inter-environment communication is encrypted and restricted. Dispatch runs over
+    SSH with ed25519 key auth and BatchMode (no password fallback). Each expert harness sits on its own
+    docker bridge rather than a shared one, so participants cannot reach each other — verified by live
+    test, not by configuration reading. The shared source corpus is bind-mounted READ-ONLY, so no participant
+    can alter another's evidence.
+  evidence:
+  - type: live-test
+    ref: docker exec expert-cgroups -> expert-landlock (172.28.0.2) tcp/22 + ICMP
+    observed: unreachable-22, not-pingable
+    date: '2026-07-30'
+  - type: live-test
+    ref: rr_expert_grounding.py mount-corpus --apply
+    observed: corpus mounted :ro in all six; peers_readable=10 creds=yes
+    date: '2026-07-30'
+  customer_responsibilities: Restrict host network exposure and manage SSH key lifecycle.
+- control: I&S-04
+  title: OS Hardening and Base Controls
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: All six expert harnesses run under gVisor (runtime runsc-host), a user-space kernel
+    that intercepts syscalls rather than passing them to the host kernel. Verified after every container
+    recreation, not assumed. Plain `runsc` was tested and rejected because it breaks the Agent SDK with
+    ENOTIMP; `runsc-host` was selected by discriminating test. Capabilities are deliberately NOT dropped
+    because these run sshd, which needs CAP_NET_BIND_SERVICE/SETUID/SETGID/CHOWN — gVisor is the boundary
+    here, and that choice is recorded rather than left implicit.
+  evidence:
+  - type: live-test
+    ref: docker inspect -f '{{.HostConfig.Runtime}}' expert-*
+    observed: runtime=runsc-host, state=running, all six, re-verified after corpus and cache remounts
+    date: '2026-07-30'
+  customer_responsibilities: Harden the underlying host OS and Docker daemon.
+- control: I&S-05
+  title: Production and Non-Production Environments
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The expert estate is a single environment; there is no production tenant data
+    to separate from.
+  customer_responsibilities: Separate production and non-production environments.
+- control: I&S-07
+  title: Migration to Cloud Environments
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Every transfer of data to or from the harnesses uses an encrypted channel: source snapshots
+    are extracted to the host and distributed over SSH, and prompts are written over STDIN rather than
+    passed as argv so payloads never appear in `ps` or `docker top`.'
+  evidence:
+  - type: code
+    ref: scripts/rr_expert_grounding.py extract_script() / rr_aicm_batch.ts dispatch()
+    observed: ssh -i KEY -o BatchMode=yes; child.stdin.write(prompt)
+    date: '2026-07-30'
+  customer_responsibilities: Approve target environments for migration.
+- control: I&S-08
+  title: Network Architecture Documentation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. High-risk environment identification is organisational.
+  customer_responsibilities: Identify and document high-risk environments.
+- control: I&S-09
+  title: Network Defense
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational network defence and DDoS protection are out of component scope.
+  customer_responsibilities: Implement network defence-in-depth.
+- control: STA-01
+  title: Supply Chain Risk Management Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Supply chain risk policy is organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-02
+  title: Supply Chain Data Security Agreements
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Data security agreements are contractual.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-03
+  title: SSRM Implementation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. End-to-end SSRM management across the supply chain is organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-04
+  title: SSRM Guidance
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Customer-facing SSRM guidance is published organisationally.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-06
+  title: SSRM Documentation Review
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. SSRM review and validation is organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-07
+  title: SSRM Control Implementation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Implementation of the organisation's SSRM portions is organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-08
+  title: Supply Chain Inventory
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Supply chain relationship inventory is organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-09
+  title: Supply Chain Bill of Materials
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No service SBOM is produced at component level. Source provenance IS pinned
+    (snapshots hashed into a read-only corpus with stated precedence) but that is evidence provenance,
+    not a supply-chain BOM.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-10
+  title: Supply Chain Risk Review
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Periodic supply chain risk review is organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-11
+  title: Supply Chain Agreements
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Service agreement provisions are contractual.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-12
+  title: Supply Chain Agreement Review
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Agreement review cadence is organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-13
+  title: Internal Compliance Testing
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Annual internal conformance assessment is organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-14
+  title: Supply Chain Service Agreement Compliance
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Provider compliance requirements are contractual.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-15
+  title: Supply Chain Governance Review
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Review of providers' IT governance is organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-16
+  title: Supply Chain Data Security Assessment
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Risk-based supply chain assessments are organisational.
+  customer_responsibilities: Own this control at the organisational or contractual level.
+- control: STA-05
+  title: Supply Chain Control Delineation
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Shared ownership of AICM controls is delineated per control in this very questionnaire:
+    every answered control carries an `ssrm` ownership value and an explicit `customer_responsibilities`
+    statement naming what the operating organisation must own. Where a control belongs to the model provider
+    rather than the operating organisation that is recorded distinctly (ssrm: MP), so the boundary is
+    stated per control rather than asserted once globally.'
+  evidence:
+  - type: code
+    ref: docs/ai-caiq/rockin-robin.yaml
+    observed: 'every answer carries ssrm + customer_responsibilities; MDS-01 and GRC-11 recorded as ssrm:
+      MP'
+    date: '2026-07-30'
+  customer_responsibilities: Confirm the delineation matches the actual deployment's responsibility split.
+- control: TVM-01
+  title: Threat and Vulnerability Management Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Vulnerability management policy is organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-02
+  title: Malware Protection Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Anti-malware policy is organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-03
+  title: Vulnerability Remediation Schedule
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Vulnerability detection on managed assets is organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-04
+  title: Detection Updates
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Threat analysis processes are organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-05
+  title: External Library Vulnerabilities
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Detection tooling updates are organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-06
+  title: Penetration Testing
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Application update identification is organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-07
+  title: Vulnerability Identification
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Periodic penetration testing is organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-08
+  title: Vulnerability Prioritization
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Risk-based remediation measures are organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-09
+  title: Vulnerability Management Reporting
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Industry-framework prioritisation is organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-10
+  title: Vulnerability Management Metrics
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Threat prioritisation frameworks are organisational.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-12
+  title: Vulnerability Metrics
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Vulnerability metrics are collected organisationally.
+  customer_responsibilities: Own vulnerability and threat management organisationally.
+- control: TVM-13
+  title: AI Guardrails
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: Guardrails on the AI participants are explicit and minimal rather than permissive by
+    default. Each dispatched agent is granted exactly ONE tool — WebFetch — and specifically NOT Bash,
+    so an expert cannot execute commands or probe its own container. Turn budget is bounded per dispatch
+    (maxTurns), and there is NO retry loop anywhere in the dispatch path, which is the control that stops
+    a malfunctioning run from becoming an unbounded bill. Execution is confined by gVisor. The mapper
+    is structurally barred from voting on its own candidate, and an unparseable review is counted as NO
+    verdict rather than silently as agreement.
+  evidence:
+  - type: code
+    ref: sdk_runner_v2.js options
+    observed: 'allowedTools: ["WebFetch"] — no Bash; maxTurns bounded; permissionMode set explicitly'
+    date: '2026-07-30'
+  - type: code
+    ref: scripts/rr_aicm_round.ts parseVerdict()
+    observed: an unrecognised verdict returns null and is counted as no verdict, never as concur
+    date: '2026-07-30'
+  - type: live-test
+    ref: LOG-03 round
+    observed: panel returned 1 dissent + 5 revise and the tally refused to lock the mapping
+    date: '2026-07-30'
+  customer_responsibilities: Review the tool allowlist and turn budget against organisational risk appetite.
+- control: AIS-01
+  title: Application and Interface Security Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Application security policy is organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: AIS-02
+  title: Application Security Baseline Requirements
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational application baselines are out of component scope.
+  customer_responsibilities: Own this control organisationally.
+- control: AIS-03
+  title: Application Security Metrics
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Business-aligned security metrics are organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: AIS-04
+  title: Secure Application Design and Development
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'A secure development process is enforced rather than documented-and-ignored. Every
+    script is written test-first, and the standing rule is that tests must pass BEFORE the script runs
+    against real data. A defect is not accepted as real until a test reproduces it, and a fix is not accepted
+    until that test is confirmed to FAIL against the pre-fix code — three defects this cycle were established
+    that way. Destructive operations are gated: mutation requires an explicit --apply flag, remote configuration
+    changes back up before modifying and auto-revert on any failure.'
+  evidence:
+  - type: live-test
+    ref: npm test + pytest across both repos
+    observed: 190 node + 83 python + 143 python, 0 failures
+    date: '2026-07-30'
+  - type: code
+    ref: scripts/test_apply_anchors.py::test_primitive_without_a_citation_cannot_capture_a_later_scalars_line
+    observed: confirmed to fail against the unbounded pre-fix version before the guard was added
+    date: '2026-07-30'
+  customer_responsibilities: Apply organisational SDLC governance.
+- control: AIS-05
+  title: Automated Application Security Testing
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Acceptance criteria are explicit and automated: the full suite must be green before
+    any change lands, and schema conformance is machine-checked by validate_catalog.py rather than reviewed
+    by eye. Emitted output is round-tripped through the REAL validator inside the test suite, so the generator
+    and the schema cannot drift apart silently.'
+  evidence:
+  - type: code
+    ref: scripts/test_emit_entry.py::test_emitted_mapping_passes_the_real_validator
+    observed: emitted YAML parsed and passed through validate_entry() in-test
+    date: '2026-07-30'
+  - type: live-test
+    ref: validate_catalog.py catalog
+    observed: 240 entries, 0 errors
+    date: '2026-07-30'
+  customer_responsibilities: Define organisational acceptance criteria for releases.
+- control: AIS-06
+  title: Automated Secure Application Deployment
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Automated deployment pipelines are organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: AIS-07
+  title: Application Vulnerability Remediation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Application vulnerability remediation programme is organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: AIS-08
+  title: API Security
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component exposes no network API; it is a library plus a dispatch path
+    over SSH.
+  customer_responsibilities: Own this control organisationally.
+- control: AIS-09
+  title: AI Input Validation
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: Model input is validated against failure and adversarial patterns at the boundary, and
+    the defaults are refusals rather than acceptances. A control identity absent from the source register
+    is refused before any dispatch (exit 3) rather than treated as a real control. An anchor not on the
+    verified-resolves list is refused rather than written. An unparseable reviewer response yields NO
+    verdict rather than a silent concur — defaulting to agreement is precisely how an unreviewed mapping
+    would reach consensus.
+  evidence:
+  - type: live-test
+    ref: node scripts/rr_aicm_round.ts ZZZ-99
+    observed: refused at exit 3 with zero dispatches; 239 real controls resolvable
+    date: '2026-07-30'
+  - type: code
+    ref: scripts/rr_aicm_round.ts parseVerdict()
+    observed: unrecognised verdict returns null, counted as no verdict
+    date: '2026-07-30'
+  customer_responsibilities: Review the refusal policy against organisational risk appetite.
+- control: AIS-10
+  title: AI Output Validation
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'No model output reaches the catalog unvalidated. emit_entry.py refuses, rather than
+    warns on: an identity not present verbatim in the source register, a primitive outside the closed
+    six, a pillar outside the five, an invalid role, an empty mechanism, a non-URL or unanchored citation,
+    gap and primitives asserted together, a gap without a reason, and overwriting an existing entry. Refusal
+    is deliberate over warning: an out-of-vocabulary value must stop the write, because once written it
+    is in a file someone may commit.'
+  evidence:
+  - type: live-test
+    ref: emit_entry.py --synthesis <Model-Security> --catalog catalog
+    observed: MDS-01 refused on a structural defect; 12 refused as no-clobber; only valid entries written
+    date: '2026-07-30'
+  - type: live-test
+    ref: proof_of_grounding_audit.py
+    observed: '84 citations all classified: 73 REGISTERED / 6 UNVERIFIED / 5 FAIL — none assumed valid'
+    date: '2026-07-30'
+  customer_responsibilities: Review output validation coverage for the deployment.
+- control: AIS-12
+  title: Source Code Management
+  answer: 'No'
+  ssrm: OSP
+  implementation: Version control is in place and is used rigorously — every change is a commit with its
+    evidence, and rollback is exact. Linting is standard for Python. However there is NO enforced code-review
+    gate (changes are authored and committed by a single agent) and NO static application security testing
+    in CI. The adversarial review panel reviews MAPPINGS, not source code. So the control as written —
+    version control AND code review AND static analysis — is not met.
+  evidence:
+  - type: code
+    ref: git history, both repos
+    observed: every change committed with evidence; no branch protection or review requirement configured
+    date: '2026-07-30'
+  customer_responsibilities: Add code review and SAST gates if required.
+- control: AIS-14
+  title: GenAI Cache Security
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'The pinned-source cache is protected against tampering by construction. There is exactly
+    ONE copy of each source, held on the host and bind-mounted READ-ONLY into every participant, so no
+    participant can alter a peer''s evidence. Precedence over cache contents is STATED in a durable AUTHORITY.txt
+    rather than inferred. Durability was proven, not assumed: an earlier design kept the cache inside
+    the container and a recreation destroyed it, so it is now a host bind mount verified to survive a
+    forced recreation.'
+  evidence:
+  - type: live-test
+    ref: docker compose up -d --force-recreate expert-lsm
+    observed: AUTHORITY.txt persisted, 10 corpus snapshots present, creds=yes
+    date: '2026-07-30'
+  - type: live-test
+    ref: rr_expert_grounding.py status
+    observed: 'all six: snapshots present, AUTHORITY.txt present'
+    date: '2026-07-30'
+  customer_responsibilities: Control host filesystem access to the corpus root.
+- control: AIS-15
+  title: Instruction and Data Separation
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'There is no enforced mechanism separating instruction from data in the prompt. Specialist
+    contributions are interpolated into the SYNTHESIZE prompt as text, so a contribution containing instruction-shaped
+    content is not structurally distinguished from the surrounding instructions. Mitigations exist but
+    do not meet the control: the tool allowlist is exactly [WebFetch] so an injected instruction cannot
+    execute commands, and every output is validated against closed vocabularies before it can reach the
+    catalog. Recorded as a real residual.'
+  evidence:
+  - type: code
+    ref: scripts/rr_aicm_round.ts synthesizePrompt()
+    observed: contributions interpolated into the prompt body as plain text; no delimiter enforcement
+    date: '2026-07-30'
+  customer_responsibilities: Assess prompt-injection risk for the deployment.
+- control: IAM-01
+  title: Identity and Access Management Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. IAM policy is organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-02
+  title: Credential Management Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Credential management policy is organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-03
+  title: Identity Inventory
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Identity inventory and review are organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-04
+  title: Separation of Duties
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: Separation of duties is enforced structurally, not by convention. The MAPPER that synthesises
+    a candidate mapping is deliberately NOT one of the specialists, and initRockinRobin REFUSES a mapper
+    that is also a specialist — so the author of a mapping cannot vote on it. Reviewer ids must be distinct
+    for an entry to reach consensus, so one reviewer cannot constitute agreement by repetition.
+  evidence:
+  - type: code
+    ref: src/rockinRobin.ts initRockinRobin()
+    observed: refuses a mapper that is also a specialist
+    date: '2026-07-30'
+  - type: code
+    ref: scripts/rr_aicm_round.ts tally()
+    observed: consensus requires >=2 DISTINCT reviewer ids; repeated same-reviewer concurs do not count
+    date: '2026-07-30'
+  customer_responsibilities: Enforce organisational separation of duties for operators.
+- control: IAM-06
+  title: Identity Provisioning
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Access provisioning workflow is organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-07
+  title: Identity De-provisioning
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. De-provisioning is organisational; long-lived container credentials are a
+    known open item.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-08
+  title: Access Review
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Periodic access revalidation is organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-09
+  title: Privileged Access Segregation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Privileged role segregation for human operators is organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-11
+  title: Customer Access Participation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Not a multi-tenant service; there are no service customers granting access.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-12
+  title: Activity Attribution
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: Every action is attributable. Each reviewer verdict is recorded against a distinct reviewer
+    id with its note and date; each dispatch writes its raw response to a per-participant file before
+    parsing; each change is a git commit carrying its evidence; and token spend is recorded per run in
+    a ledger that includes failed runs, because a ledger listing only successes understates what was spent.
+  evidence:
+  - type: live-test
+    ref: catalog/*.yaml reviewers blocks
+    observed: 240 entries; each verdict carries reviewer id, verdict, date, note
+    date: '2026-07-30'
+  - type: code
+    ref: docs/spend-ledger.md
+    observed: per-run dispatch counts and token classes, including failed runs and unbilled losses
+    date: '2026-07-30'
+  customer_responsibilities: Retain and monitor these records per organisational policy.
+- control: IAM-13
+  title: Authentication Mechanisms
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: Authentication to every harness is SSH public-key (ed25519) with BatchMode enabled,
+    so there is no password fallback and no interactive prompt. Agent credentials live in per-container
+    named volumes rather than image layers, verified to survive recreation. Secrets are never passed as
+    command arguments — prompts and any credential material go over STDIN, so they never appear in `ps`
+    or `docker top` on the host.
+  evidence:
+  - type: code
+    ref: dispatch() in rr_aicm_round.ts / rr_aicm_batch.ts
+    observed: ssh -i KEY -o BatchMode=yes; stdin used for payload
+    date: '2026-07-30'
+  - type: live-test
+    ref: forced recreation of expert-lsm
+    observed: creds=yes — credentials survived via named volume
+    date: '2026-07-30'
+  customer_responsibilities: Manage SSH key rotation and revocation.
+- control: IAM-15
+  title: Access Verification
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Access verification processes are organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-16
+  title: Need-to-Know Access
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Need-to-know classification is organisational.
+  customer_responsibilities: Own this control organisationally.
+- control: IAM-17
+  title: AI Output Modification Roles
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No role modifies AI-generated output in place: a candidate mapping is accepted,
+    revised or dissented through the recorded review protocol, never silently edited.'
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-01
+  title: Encryption and Key Management Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-02
+  title: CEK Roles and Responsibilities
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-05
+  title: Encryption Change Management
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-06
+  title: Encryption Change Cost Benefit Analysis
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-07
+  title: Encryption Risk Management
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-08
+  title: CSC Key Management Capability
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-09
+  title: Encryption and Key Management Audit
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-13
+  title: Key Revocation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-14
+  title: Key Destruction
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-15
+  title: Key Activation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-16
+  title: Key Suspension
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-17
+  title: Key Deactivation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-18
+  title: Key Archival
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-19
+  title: Key Compromise
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-20
+  title: Key Recovery
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-21
+  title: Key Inventory Management
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. No key management system is operated at component level; the component is
+    a CONSUMER of a single operator-provisioned SSH keypair.
+  customer_responsibilities: Own this control organisationally.
+- control: CEK-03
+  title: Data Encryption
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Data in transit is protected cryptographically on every path: all dispatch and all
+    source-corpus transfer runs over SSH. Data at rest is public technical material (kernel documentation
+    snapshots and mapping YAML) held in version control; no sensitive or personal data is stored, so at-rest
+    encryption is provided by the host rather than the component.'
+  evidence:
+  - type: code
+    ref: dispatch() and extract_script()
+    observed: ssh -i KEY -o BatchMode=yes on every remote path
+    date: '2026-07-30'
+  customer_responsibilities: Provide at-rest encryption on the host.
+- control: CEK-04
+  title: Encryption Algorithm
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: Authentication uses Ed25519 and transport uses the OpenSSH-negotiated cipher suite —
+    current industry-standard choices, not custom or legacy cryptography. No cryptography is implemented
+    in the component itself.
+  evidence:
+  - type: code
+    ref: the key file referenced by SSH_KEY
+    observed: Ed25519 keypair; OpenSSH transport
+    date: '2026-07-30'
+  customer_responsibilities: Set organisational algorithm standards and review them periodically.
+- control: CEK-10
+  title: Key Generation
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: Keys are generated by OpenSSH, an industry-accepted and widely-reviewed implementation.
+    The component generates no key material of its own.
+  evidence:
+  - type: code
+    ref: Ed25519 keypair used for all harness authentication
+    observed: generated by OpenSSH, not by component code
+    date: '2026-07-30'
+  customer_responsibilities: Generate and protect the keypair per organisational standards.
+- control: CEK-11
+  title: Key Purpose
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: The keypair is provisioned for a single purpose — authentication to the expert harness
+    host — and is not reused for other services. It is passed by path reference only and never as a command-line
+    argument, so it cannot leak into `ps` or `docker top` output.
+  evidence:
+  - type: code
+    ref: SSH_KEY passed via ssh -i
+    observed: single-purpose key, referenced by path, never inlined
+    date: '2026-07-30'
+  customer_responsibilities: Enforce single-purpose key provisioning organisationally.
+- control: CEK-12
+  title: Key Rotation
+  answer: 'No'
+  ssrm: OSP
+  implementation: There is no key rotation schedule and no defined cryptoperiod. The harness credentials
+    are long-lived, which is a known and recorded open item rather than an oversight.
+  evidence:
+  - type: code
+    ref: docs/PASSOFF-2026-07-30-evening.md
+    observed: long-lived credentials recorded as an open item
+    date: '2026-07-30'
+  customer_responsibilities: Define cryptoperiods and rotate the harness keypair.
+- control: DSP-01
+  title: Security and Privacy Policy
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-02
+  title: Secure Disposal
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-03
+  title: Data Inventory
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-04
+  title: Data Classification
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-05
+  title: Data Flow Documentation
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-06
+  title: Data Ownership and Stewardship
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-08
+  title: Privacy by Design
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-09
+  title: Data Protection Impact Assessment
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-10
+  title: Sensitive Data Transfer
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-11
+  title: Personal Data Access
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-12
+  title: Limitation of Purpose
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-13
+  title: Data for Secondary Purposes
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-14
+  title: Disclosure of Data Sub-processors
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-15
+  title: Limitation of Production Data Use
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-16
+  title: Data Retention and Deletion
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-17
+  title: Sensitive Data Protection
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-18
+  title: Disclosure Notification
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-19
+  title: Data Location
+  answer: NA
+  ssrm: OSP
+  implementation: 'Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component processes no personal or regulated data: its inputs are public
+    kernel documentation snapshots and AICM control identifiers, and its outputs are public technical
+    mappings. This control addresses personal-data governance and does not apply to the component.'
+  customer_responsibilities: Own this control organisationally.
+- control: DSP-07
+  title: Data Protection by Design
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Security by design is the operating principle rather than a review step. Defaults are
+    refusals: mutation requires an explicit --apply flag, the source corpus is mounted read-only so no
+    participant can alter a peer''s evidence, agents are granted exactly one tool and specifically not
+    Bash, and every generated value is checked against a closed vocabulary before it can be written. Remote
+    changes back up first and auto-revert on any failure.'
+  evidence:
+  - type: live-test
+    ref: rr_expert_grounding.py --apply gate
+    observed: status/consolidate/build-corpus are read-only without --apply
+    date: '2026-07-30'
+  - type: code
+    ref: sdk_runner_v2.js
+    observed: 'allowedTools: ["WebFetch"] — no Bash'
+    date: '2026-07-30'
+  customer_responsibilities: Confirm the design defaults suit the deployment.
+- control: DSP-21
+  title: Data Poisoning Prevention
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'The knowledge inputs the experts reason from cannot be poisoned in place. Sources are
+    PINNED snapshots, held as a single host-side copy and mounted READ-ONLY into every participant, so
+    no expert can alter the evidence another expert cites. Claims are checked against those pinned snapshots
+    rather than against recall: an anchor is accepted only if it is verified to RESOLVE in the snapshot,
+    and one that cannot be found is DROPPED rather than written — swapping an honest bare URL for a plausible
+    fabrication would be strictly worse. Precedence between pinned sources and derived notes is stated
+    explicitly so it is never inferred.'
+  evidence:
+  - type: live-test
+    ref: proof_of_grounding_audit.py
+    observed: '36 FAIL / 0 REGISTERED -> 5 FAIL / 73 REGISTERED: citations verified against pinned snapshots,
+      not accepted on assertion'
+    date: '2026-07-30'
+  - type: live-test
+    ref: rr_expert_grounding.py mount-corpus --apply
+    observed: corpus mounted :ro in all six experts
+    date: '2026-07-30'
+  customer_responsibilities: Control write access to the host corpus root.
+- control: DSP-22
+  title: Privacy Enhancing Technologies for Training Data
+  answer: NA
+  ssrm: MP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component neither trains nor fine-tunes a model; it consumes a provider's
+    hosted model.
+  customer_responsibilities: Review the model provider's controls for training data.
+- control: DSP-23
+  title: Training Data Conformity
+  answer: NA
+  ssrm: MP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component neither trains nor fine-tunes a model; it consumes a provider's
+    hosted model.
+  customer_responsibilities: Review the model provider's controls for training data.
+- control: DSP-24
+  title: Data Differentiation and Relevance
+  answer: NA
+  ssrm: MP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. The component neither trains nor fine-tunes a model; it consumes a provider's
+    hosted model.
+  customer_responsibilities: Review the model provider's controls for training data.
+- control: LOG-01
+  title: Logging and Monitoring Policy
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-02
+  title: Audit Log Protection
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-04
+  title: Audit Log Access
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-05
+  title: Security Monitoring and Alerting Correlation
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-06
+  title: Clock Synchronization
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-07
+  title: Logging Scope
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-08
+  title: Log Records Scrubbing
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-11
+  title: Cryptographic Operations Reporting
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-13
+  title: Physical Access Logging
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-14
+  title: Failures and Anomalies Reporting
+  answer: NA
+  ssrm: OSP
+  implementation: Rockin-Robin is a component (an orchestration library plus expert harnesses), not the
+    operating organisation. Organisational logging infrastructure, retention and monitoring are out of
+    component scope; the component emits durable per-run records but operates no log management system.
+  customer_responsibilities: Own this control organisationally.
+- control: LOG-09
+  title: Log Records
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Durable, security-relevant records are generated for every run: each participant''s
+    raw response is written to its own file BEFORE parsing, each reviewer verdict is recorded with a distinct
+    reviewer id, note and date, each change is a git commit carrying its evidence, and token spend is
+    recorded per run including FAILED runs — a ledger that lists only successes understates what was spent.'
+  evidence:
+  - type: live-test
+    ref: docs/akcm-rounds/aicm-batch/*/
+    observed: 'per-domain: 6 contribute + synthesize + 6 review raw files, synthesis.json, reviews.json'
+    date: '2026-07-30'
+  - type: code
+    ref: docs/spend-ledger.md
+    observed: per-run dispatch counts and token classes, failures included
+    date: '2026-07-30'
+  customer_responsibilities: Forward and retain these records in the organisational log platform.
+- control: LOG-15
+  title: Input Event Logging
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: Every model input is reproducible and recorded. Prompts are constructed deterministically
+    by pure, unit-tested functions from the control identity and the pinned sources, so any dispatch's
+    exact input can be regenerated; and the inputs to synthesis (the specialist contributions) are themselves
+    saved verbatim as files.
+  evidence:
+  - type: code
+    ref: contributePrompt/synthesizePrompt/reviewPrompt in rr_aicm_round.ts
+    observed: pure functions, covered by 30 tests, deterministic given control + contributions
+    date: '2026-07-30'
+  - type: live-test
+    ref: docs/akcm-rounds/aicm-batch/*/contribute-*.txt
+    observed: raw inputs to the synthesis turn retained verbatim
+    date: '2026-07-30'
+  customer_responsibilities: Retain input records per organisational policy.
+- control: LOG-16
+  title: Output Event Logging
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Every model output is written to disk BEFORE it is parsed, without exception. This
+    is not incidental logging — it is a control that has twice prevented paying twice for the same answer:
+    a strict regex once discarded a whole expert''s correct output (15 of 35 items) and a JSON array parser
+    once rejected a valid 15-control synthesis, and both were recovered by re-parsing the saved file rather
+    than re-dispatching. The batch driver now enforces reuse of any raw file already on disk, so this
+    cannot be skipped.'
+  evidence:
+  - type: code
+    ref: rr_aicm_batch.ts
+    observed: writeFileSync of raw response precedes every parse; existsSync reuse on resume
+    date: '2026-07-30'
+  - type: live-test
+    ref: Human Resources batch resume
+    observed: 7 completed dispatches reused from disk after a parse failure; zero re-dispatch
+    date: '2026-07-30'
+  customer_responsibilities: Retain output records per organisational policy.
+- control: IAM-10
+  title: Time-Limited Privileged Access
+  answer: 'No'
+  ssrm: OSP
+  implementation: Privileged access to the harnesses is NOT time-limited. Authentication is a long-lived
+    Ed25519 keypair with no expiry, and the agent credentials inside each container are long-lived by
+    design so they survive container recreation. There is no just-in-time elevation and no automatic expiry.
+    This is a known, recorded residual rather than an oversight — it is the same gap as CEK-12 (no cryptoperiod
+    or rotation) viewed from the access side.
+  evidence:
+  - type: code
+    ref: SSH_KEY (the configured key file) and per-container .claude named volumes
+    observed: no expiry configured on the keypair; credentials deliberately persisted across recreation
+    date: '2026-07-30'
+  customer_responsibilities: Impose time-bounded or just-in-time privileged access if required.
+- control: TVM-11
+  title: Vulnerability Tracking and Reporting
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'Defects found in the component''s own operation ARE tracked durably — as GitHub issues
+    and in commit messages that record the failing evidence, and this cycle several were filed and fixed
+    with a test proven to fail against the pre-fix code. But that is engineering defect tracking, not
+    a vulnerability management process: there is no vulnerability identification programme, no severity
+    classification, no remediation SLA and no stakeholder notification step. The control as written is
+    not met.'
+  evidence:
+  - type: code
+    ref: 'rockin-robin GitHub issues #1/#2/#3 and commit history'
+    observed: defects tracked with evidence, but no vulnerability classification, SLA or notification
+      process exists
+    date: '2026-07-30'
+  customer_responsibilities: Operate vulnerability tracking, prioritisation and stakeholder notification.
+open_questions:
+- 'AKCM''s charter requires each mapping to be confirmed by "at least 2 other AI systems" with the cycle
+  continuing until consensus. assessIndependence currently reports same-account/same-model reviewers as
+  CORRELATED — so that requirement is not satisfiable by the present estate, and no answer here should
+  imply otherwise. Unsolved.
+
+  '

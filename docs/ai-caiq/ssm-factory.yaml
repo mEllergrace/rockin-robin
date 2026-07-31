@@ -1,0 +1,2149 @@
+meta:
+  subject: Security-Standards-Mapping factory — CSA mapping production pipeline
+  repo: CloudSecurityAlliance-Internal/Security-Standards-Mapping
+  owner: Kurt Seifried / CSA — assessed by us as a chain dependency, not owned by us
+  commit_assessed: 8ee84fb (default branch, pushed 2026-07-24)
+  access_note: 'Visible only to the mEllergrace gh account. Earlier code searches run as moonsoup returned
+    0 hits for EVERY term including "NIST" and "engine" — that was "repo does not exist for you", not
+    an empty repo. Any finding here dated before 2026-07-30 that was not re-checked against the clone
+    should be treated as void.
+
+    '
+  role: Human-directed batch pipeline (not a hosted service) — material to LOG-03 below
+  specification: AI-CAIQ v1.1.0 / AICM v1.1.0
+  status: in-progress
+  started: 2026-07-30
+answers:
+- control: LOG-12
+  title: Transaction/Activity Logging
+  answer: 'No'
+  ssrm: OSP (the operator running a mapping)
+  implementation: 'A mapping run leaves no reconstructable record. No structured logging exists: 0 of
+    58 Python files import the `logging` module; 37 files emit via `print()` to a terminal, which is not
+    retained. There is no run identity — no run id, no operator, no timestamp finer than a date string.
+    You cannot answer "what was run, when, by whom, against which inputs" after the fact. WHAT DOES EXIST:
+    outputs record the `model` that produced them and a `generated` date, and there are QC artifacts (qc-audit-recalibrations.json,
+    GAP-AUDIT-REPORT, EXECUTION-LOG-*.md). So there is artifact-level provenance, at coarse granularity
+    — but no activity log.
+
+    '
+  evidence:
+  - type: code-survey
+    ref: grep -rIl 'import logging' --include=*.py . (whole repo)
+    observed: 0 of 58 py files; 37 files use print()
+    date: 2026-07-30
+  - type: code-survey
+    ref: grep for datetime|timestamp|getpass|uuid across engines/ and pipeline/
+    observed: 1 hit, and it is prose inside a counterfactual string — no run attribution
+    date: 2026-07-30
+  - type: artifact
+    ref: engines/.../processing/domains/aicm-log.json, deep-mapping-rev-all.json
+    observed: generated='2026-04-17'; model='claude-opus-4-8' — date+model, no run binding
+    date: 2026-07-30
+- control: LOG-10
+  title: Audit Records Protection
+  answer: 'No'
+  ssrm: OSP (the operator running a mapping)
+  implementation: 'Mapping outputs carry no integrity binding. A published mapping JSON can be edited
+    after the fact and nothing in the repo detects it — no hash chain, no signature, no manifest digest.
+    This matters more than usual here because the outputs ARE the product: the mappings are what downstream
+    consumers trust.
+
+    '
+  evidence:
+  - type: code-survey
+    ref: grep -iE 'hashlib|sha256|sha1|md5|hmac|signature|digest|manifest' --include=*.py --include=*.sh,
+      non-archive
+    observed: '2 hits, both in stage4 batch_harness/csa_gap_audit.py, and both are a deterministic SAMPLING
+      seed (sha256 of seed|key) — not output integrity. No hashing, signing or manifest step is applied
+      to stage outputs anywhere in non-archive code.
+
+      '
+    date: 2026-07-30
+- control: DSP-20
+  title: Data Provenance and Transparency
+  answer: 'No'
+  ssrm: OSP (the operator running a mapping)
+  implementation: 'PARTIAL. Outputs name the model and a generation date, and the methodology''s central
+    promise — that every result carries its evidence so a human can validate it — is genuinely delivered
+    in the mapping records themselves. What is absent is the binding between a specific output and the
+    specific run and inputs that produced it: no run id, no input digest. Two runs on different source
+    revisions are indistinguishable from their outputs.
+
+    '
+  evidence:
+  - type: artifact
+    ref: deep-mapping-*.json, qc-*.json headers
+    observed: model + date present; no run id, no input digest, no engine/config capture
+    date: 2026-07-30
+- control: LOG-03
+  title: Security Monitoring and Alerting
+  answer: NA
+  ssrm: Service Customer / the environment the pipeline is run in
+  implementation: 'ASSESSED AS INHERITED, and this is a deliberate correction of an earlier draft finding
+    that named LOG-03 as the factory''s gap. LOG-03 is an operational control for a RUNNING SERVICE. This
+    factory is a human-directed batch pipeline — per its own HOW-TO, a person drives it by talking to
+    Claude Code — so continuous security monitoring and alerting is properly a property of the workstation
+    or CI environment it is invoked in, not of the repo. There is indeed no alerting code (0 hits for
+    alert/notify/webhook/smtp/syslog/siem outside archive/), but absence of alerting code in a batch tool
+    is not a LOG-03 finding. THE REAL GAP IS LOG-12 / LOG-10 / DSP-20 above. Naming LOG-03 would hand
+    away an otherwise sound criticism, because "inherited from where it runs" is a correct rebuttal.
+
+    '
+  evidence:
+  - type: code-survey
+    ref: grep -iE 'alert|notify|webhook|smtp|pagerduty|syslog|siem' non-archive code
+    observed: 0 hits — but see the reasoning above; this does not by itself fail LOG-03
+    date: 2026-07-30
+  - type: doc
+    ref: HOW-TO-RUN-A-MAPPING.md
+    observed: '''Human Directed, Agent Native, Human Legible'' — operator-invoked batch, not a service'
+    date: 2026-07-30
+- control: GRC-15
+  title: Human supervision
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'Human direction is the factory''s stated operating model, not an add-on: a human sets
+    strategy and methodology, agents build the tooling and run the mapping, and every result carries its
+    evidence specifically so a human can validate it. Engine selection is itself a human-governed decision
+    recorded as a selection record.
+
+    '
+  evidence:
+  - type: doc
+    ref: HOW-TO-RUN-A-MAPPING.md, README.md
+    observed: '''Human Directed, Agent Native, Human Legible''; running a mapping IS directing the pipeline'
+    date: 2026-07-30
+  - type: doc
+    ref: engines/engine_k_csa_control_to_capability/README.md
+    observed: build triggered by a selection record (Selection ADR-001), not by an agent's choice
+    date: 2026-07-30
+- control: A&A-01
+  title: "Are audit and assurance policies, procedures, and standards \nestablished, docume"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Audit and assurance programmes
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: A&A-02
+  title: 'Are independent audit and assurance assessments conducted according to relevant '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Audit and assurance programmes
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: A&A-03
+  title: Are independent audit and assurance assessments performed according to risk-base
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Audit and assurance programmes
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: A&A-04
+  title: Is compliance verified with all relevant standards, regulations, legal/contractu
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Audit and assurance programmes
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: A&A-05
+  title: Are Audit Management processes aligned with relevant auditing standards, defined
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Audit and assurance programmes
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: A&A-06
+  title: Is a risk-based corrective action plan established, documented, approved, commun
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Audit and assurance programmes
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-01
+  title: Are policies and procedures for application security established, documented, ap
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-02
+  title: Are baseline requirements for securing applications established, documented, and
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-03
+  title: 'Are technical and operational metrics defined and implemented in alignment with '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-04
+  title: Is a secure SDLC process for application requirements analysis, planning, design
+  answer: 'Yes'
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. A test suite exists and
+    is substantial for a research pipeline: 19 test files against 58 Python modules, covering the engines''
+    mapping logic.'
+  evidence:
+  - type: code
+    ref: find . -name 'test_*.py' | wc -l
+    observed: 19 test files / 58 python modules at commit 8ee84fb
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-05
+  title: Is a testing strategy implemented, including criteria for acceptance of new info
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. There is NO continuous
+    integration: .github/workflows is absent, so the test suite is not gated on change and nothing enforces
+    that it passes before a mapping run. Tests exist but acceptance is manual.'
+  evidence:
+  - type: code
+    ref: ls .github/workflows/
+    observed: absent — no CI configuration at commit 8ee84fb
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-06
+  title: Are strategies and capabilities established and implemented for secure, standard
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-07
+  title: Are processes defined and implemented to remediate application security vulnerab
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-08
+  title: Are processes, procedures and technical measures to secure APIs, including autho
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-09
+  title: Is the input against adversarial patterns, failure patterns and unwanted behavio
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-10
+  title: Is the output against adversarial patterns, failure patterns and unwanted behavi
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-11
+  title: Are the security boundaries for agents established?
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-12
+  title: Are source code management practices, such as version control, code review and s
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. Version control is in place
+    (git, PR-based — commit 8ee84fb is a merge of PR #95), but there is no static application security
+    testing and no automated review gate.'
+  evidence:
+  - type: code
+    ref: git log / .github/workflows
+    observed: PR-based history present; no SAST or required-review automation
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-13
+  title: Are sandboxing techniques implemented to execute AI tools and plugins in isolate
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-14
+  title: 'Are security measures implemented to protect cache systems in GenAI systems and '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: AIS-15
+  title: Are mechanisms implemented to enable the model to clearly distinguish user-provi
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. This control addresses the
+    operating organisation.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-01
+  title: Are business continuity management and operational resilience policies and proce
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-02
+  title: Is the impact of business disruptions and risks determined to establish criteria
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-03
+  title: Are strategies established to reduce the impact of business disruptions, and imp
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-04
+  title: Is a business continuity plan - based on the results of operational resilience s
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-05
+  title: Is relevant documentation, both internal and from external parties, for supporti
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-06
+  title: Are the business continuity and operational resilience plans exercised and teste
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-07
+  title: Are communication channels with all relevant stakeholders established and mainta
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-08
+  title: Are backups periodically performed?
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-09
+  title: Is a disaster response plan to recover from natural and man-made disasters estab
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-10
+  title: "Is the disaster response plan exercised annually or upon \nsignificant changes, i"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: BCR-11
+  title: Are business-critical equipment supplemented with both locally redundant and geo
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Business continuity and operational
+    resilience are organisational; the pipeline holds no service state.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CCC-01
+  title: Are policies and procedures for managing the risks associated with applying chan
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational change management
+    is out of scope; the pipeline is version-controlled but operates no change programme.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CCC-02
+  title: 'Is a defined quality change control, approval and testing process incorporating '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational change management
+    is out of scope; the pipeline is version-controlled but operates no change programme.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CCC-03
+  title: Is a change management procedure implemented to manage the risks associated with
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational change management
+    is out of scope; the pipeline is version-controlled but operates no change programme.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CCC-04
+  title: Are procedures implemented and enforced to authorize the addition, removal, upda
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational change management
+    is out of scope; the pipeline is version-controlled but operates no change programme.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CCC-05
+  title: Are provisions included that limit changes impacting directly service customer o
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational change management
+    is out of scope; the pipeline is version-controlled but operates no change programme.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CCC-06
+  title: Are change management and configuration baselines established, documented and im
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational change management
+    is out of scope; the pipeline is version-controlled but operates no change programme.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CCC-07
+  title: Are detection measures with proactive notification implemented in case of change
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational change management
+    is out of scope; the pipeline is version-controlled but operates no change programme.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CCC-08
+  title: 'Is a procedure implemented (aligning with the requirements of GRC-04: Policy Exc'
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational change management
+    is out of scope; the pipeline is version-controlled but operates no change programme.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CCC-09
+  title: Is a process defined and implemented to proactively roll back changes to a previ
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational change management
+    is out of scope; the pipeline is version-controlled but operates no change programme.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-01
+  title: Are cryptography, encryption, and key management policies and procedures establi
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-02
+  title: Are cryptography, encryption, and key management roles and responsibilities defi
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-03
+  title: Is data protection, at-rest, in-transit and where applicable in-use, provided by
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-04
+  title: Are encryption algorithms utilized following industry standards for protecting d
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-05
+  title: Are standard change management procedures established to review, approve, implem
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-06
+  title: Are changes to cryptography-, encryption- and key management-related systems, po
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-07
+  title: Is a cryptography, encryption, and key management risk program established and m
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-08
+  title: 'Are service providers providing service customers with the capability to manage '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-09
+  title: 'Are encryption and key management systems, policies, and processes audited with '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-10
+  title: Are cryptographic keys generated using industry-accepted and approved cryptograp
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-11
+  title: Are cryptographic secrets and private keys that are provisioned for a unique pur
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-12
+  title: Are cryptographic keys rotated based on a cryptoperiod calculated while consider
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-13
+  title: Are cryptographic keys revoked and removed before the end of the established cry
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-14
+  title: Are processes, procedures, and technical measures which include provisions for l
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-15
+  title: Are processes, procedures, and technical measures to create keys in a pre-activa
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-16
+  title: Are processes, procedures, and technical measures to monitor, review, and approv
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-17
+  title: Are processes, procedures, and technical measures to deactivate keys (at the tim
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-18
+  title: Are processes, procedures, and technical measures to manage archived keys in a s
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-19
+  title: Are processes, procedures, and technical measures to use compromised keys to enc
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-20
+  title: Are processes, procedures, and technical measures to assess operational continui
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: CEK-21
+  title: Are key management system processes, procedures, and technical measures defined,
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. No key management system
+    is operated; the pipeline holds no cryptographic material of its own.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-01
+  title: Are the policies and procedures for physical and environmental security, establi
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-02
+  title: Are policies and procedures for the secure disposal of equipment used outside th
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-03
+  title: Are policies and procedures for the relocation or transfer of hardware, software
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-04
+  title: Are policies and procedures for maintaining a safe and secure working environmen
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-05
+  title: Are policies and procedures for the secure transportation of physical media  est
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-06
+  title: Are the physical and logical assets (e.g. applications) classified and documente
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-07
+  title: Are all relevant physical and logical assets located at service provider sites c
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-08
+  title: Are physical security perimeters designed and implemented to safeguard personnel
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-09
+  title: Is equipment identification used as a method for connection authentication?
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-10
+  title: Are solely authorized personnel able to access secure areas, with all ingress an
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-11
+  title: Are datacenter surveillance systems at the external perimeter and at all the ing
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-12
+  title: Are data center personnel trained to safely manage adverse events, including but
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-13
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-14
+  title: Are data center environmental control systems designed to implement and maintain
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-15
+  title: Are utility services secured, monitored, maintained, and tested at planned inter
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-16
+  title: Is business-critical equipment segregated from locations subject to a high proba
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-17
+  title: 'Are data center security metrics established, monitored and reported, to secure '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DCS-18
+  title: Are processes, procedures and technical measures defined, implemented and evalua
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline owns no datacenter
+    or physical infrastructure.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-01
+  title: Are Policies and Procedures established, documented, approved, communicated, app
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-02
+  title: Are industry-accepted methods applied for securely disposing of data from storag
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-03
+  title: Are data inventories created and maintained at least for any sensitive, regulate
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-04
+  title: Are data classified according to its type, criticality and sensitivity level?
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-05
+  title: Is data flow documentation created to identify what data is processed, stored, o
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-06
+  title: Are ownership and stewardship of all relevant personal and sensitive data docume
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-07
+  title: Are systems, products, and business practices developed based upon a principle o
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-08
+  title: Are systems, products, and business practices developed based upon a principle o
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-09
+  title: Are Data Protection Impact Assessments (DPIAs) conducted to evaluate the origin,
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-10
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-11
+  title: Are processes, procedures, and technical measures defined and implemented to ena
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-12
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-13
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-14
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-15
+  title: Are authorizations obtained from data owners and associated risks managed before
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-16
+  title: Are data retention, archiving, and deletion managed per business requirements, a
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-17
+  title: Are processes, procedures, and technical measures defined and implemented to pro
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-18
+  title: Is the procedure to manage and respond to requests for disclosure of Personal Da
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-19
+  title: Are processes, procedures, and technical measures defined and implemented to spe
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-21
+  title: Are processes, procedures and technical measures to prevent data poisoning in AI
+  answer: 'No'
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Inputs are published framework
+    documents fetched per run rather than pinned snapshots, so there is no immutable record of exactly
+    what text a mapping was derived from and no mechanism preventing an input from differing between runs.
+  evidence:
+  - type: code
+    ref: engines/*/ input handling
+    observed: no pinned-snapshot or content-hash mechanism at commit 8ee84fb
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-22
+  title: Are Privacy Enhancing Technologies (PET) used for training data informed by risk
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-23
+  title: 'Is the consistency and conformity of training, fine-tuning or augmentation data '
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: DSP-24
+  title: Is training-data differentiation and relevance to the intended use of the AI Mod
+  answer: NA
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. It processes no personal
+    or regulated data: inputs are published control-framework documents and its outputs are control-to-control
+    mappings. This control addresses personal-data governance.'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-01
+  title: Are policies and procedures established, documented, approved, communicated, app
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-02
+  title: Is a formal, documented, and leadership-sponsored AI risk management (AIRM) prog
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-03
+  title: Are relevant organizational policies and associated procedures reviewed at least
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-04
+  title: 'Is an approved exception process mandated by the governance program established
+
+    '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-05
+  title: Is an Information Security Program that includes programs for all the relevant d
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-06
+  title: Are roles and responsibilities defined and documented for planning, implementing
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-07
+  title: Are all relevant standards, regulations, legal/contractual, and statutory requir
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-08
+  title: Is contact established and maintained with related special interest groups and o
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-09
+  title: Are policies and procedures defined, documented, and enforced for the acceptable
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-10
+  title: Is an AI Impact Assessment process  and its criteria to regularly evaluate the e
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-11
+  title: Are AI systems, models, datasets & algorithms regularly evaluated for bias and f
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-12
+  title: Is an ethics committee established to review AI applications, ensuring alignment
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-13
+  title: Is the degree of explainability required for the AI Services established, docume
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Governance programmes are
+    organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: GRC-14
+  title: Is the degree of explainability of the AI Services evaluated, documented, and co
+  answer: 'No'
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Mappings carry a rationale,
+    but there is no recorded evaluation of the degree of explainability achieved and no statement of its
+    limitations.
+  evidence:
+  - type: code
+    ref: engines/ outputs
+    observed: rationale present per mapping; no explainability evaluation or limitation statement
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-01
+  title: 'Are new employee background verification policies and procedures (including but '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-02
+  title: Are policies and procedures for defining allowances and conditions for the  acce
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-03
+  title: Are policies and procedures requiring unattended workspaces to conceal confident
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-04
+  title: Are policies and procedures to protect information accessed, processed, or store
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-05
+  title: Are return procedures of organization-owned assets by terminated employees, cont
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-06
+  title: Are procedures outlining the roles and responsibilities concerning changes in em
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-07
+  title: 'Are employees required to sign an employment agreement before gaining access to '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-08
+  title: 'Are provisions and/or terms for adherence to established information governance '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-09
+  title: Are employee roles and responsibilities relating to information assets' security
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-10
+  title: Are requirements for non-disclosure/confidentiality agreements reflecting organi
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-11
+  title: Is a security awareness training program for all employees of the organization e
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-12
+  title: Are employees with access to sensitive organizational and personal data, provide
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-13
+  title: Are employees notified of their roles and responsibilities to maintain awareness
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-14
+  title: Are the policies and procedures defining the AI training program for all relevan
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: HRS-15
+  title: 'Are the policies and procedures on the acceptable use of AI technologies within '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Human resources controls
+    are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: I&S-01
+  title: Has the organization established, documented, approved, communicated, applied, e
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Infrastructure and virtualization
+    controls belong to whoever hosts the run; the pipeline is a set of scripts.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: I&S-02
+  title: 'Are availability, quality and the adequate capacity of resources, being planned '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Infrastructure and virtualization
+    controls belong to whoever hosts the run; the pipeline is a set of scripts.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: I&S-03
+  title: Are communications between environments, services, and applications being monito
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Infrastructure and virtualization
+    controls belong to whoever hosts the run; the pipeline is a set of scripts.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: I&S-04
+  title: Are the host and guest OS, hypervisor, or infrastructure control plane, being ha
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Infrastructure and virtualization
+    controls belong to whoever hosts the run; the pipeline is a set of scripts.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: I&S-05
+  title: 'Are production and non-production environments separated, to reduce the risk of '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Infrastructure and virtualization
+    controls belong to whoever hosts the run; the pipeline is a set of scripts.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: I&S-06
+  title: Are applications and infrastructures designed, developed, deployed and configure
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Infrastructure and virtualization
+    controls belong to whoever hosts the run; the pipeline is a set of scripts.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: I&S-07
+  title: Are secure and encrypted communication channels used when migrating servers, ser
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Infrastructure and virtualization
+    controls belong to whoever hosts the run; the pipeline is a set of scripts.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: I&S-08
+  title: Are high-risk environments based on data sensitivity, threat exposure, and busin
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Infrastructure and virtualization
+    controls belong to whoever hosts the run; the pipeline is a set of scripts.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: I&S-09
+  title: Are processes, procedures, and defense-in-depth techniques for the protection, d
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Infrastructure and virtualization
+    controls belong to whoever hosts the run; the pipeline is a set of scripts.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-01
+  title: Are Identity and Access Management policies and procedures established, document
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-02
+  title: Are policies and procedures for the management of authentication credentials inc
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-03
+  title: Is the inventory of identities managed, stored and regularly reviewed, and is th
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-04
+  title: Are separation of duties principles employed when implementing information syste
+  answer: 'No'
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. There is no separation between
+    the participant that produces a mapping and the participant that reviews it; the pipeline has no independent
+    review role at all.
+  evidence:
+  - type: code
+    ref: engines/ + pipeline/
+    observed: no reviewer role or author/reviewer separation at commit 8ee84fb
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-05
+  title: Are least privilege principles employed when implementing information system acc
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-06
+  title: Is an identity access provisioning process which authorizes, records, and commun
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-07
+  title: Is identity access de-provisioned or modified, in a timely manner?
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-08
+  title: Is identity access for least privilege and separation of duties reviewed and rev
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-09
+  title: Are processes, procedures, and technical measures for the segregation of privile
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-10
+  title: Is an access process defined and implemented to ensure privileged access roles a
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-11
+  title: Are processes and procedures for service customers to participate, where applica
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-12
+  title: Are processes, procedures, and technical measures, that ensure identities’ activ
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-13
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-14
+  title: Are processes, procedures, and technical measures for the secure management of a
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-15
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-16
+  title: Are policies and procedures defined for "need to know" access to knowledge, info
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-17
+  title: Are roles for access when allowing model output modification of AI-generated out
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IAM-18
+  title: Are agents' access to the tools and plugins necessary for the activity or use ca
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Identity and access management
+    for operators is organisational; the pipeline authenticates no end users.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IPY-01
+  title: Are interoperability and portability policies and procedures established, docume
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Interoperability and portability
+    obligations are contractual and organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IPY-02
+  title: Are application interface(s) to service customers provided so that they programm
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Interoperability and portability
+    obligations are contractual and organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IPY-03
+  title: Are cryptographically secure network protocols implemented for the management, i
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Interoperability and portability
+    obligations are contractual and organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: IPY-04
+  title: Are agreements including provisions specifying service customers' access to data
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Interoperability and portability
+    obligations are contractual and organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-01
+  title: Are logging and monitoring policies and procedures established, documented, appr
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-02
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-04
+  title: Is audit log access restricted to authorized identities, and are records of that
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-05
+  title: "Are capabilities to correlate and monitor security audit logs for \nthe detection"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-06
+  title: 'Is a reliable time source being used across all relevant information processing '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-07
+  title: "Are information metadata system events that should be logged, \nestablished, docu"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-08
+  title: "Are technical measures for service customers to detect and \nscrub or tokenize se"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-09
+  title: Are audit records generated, and do they contain relevant security information?
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. No structured logging exists
+    anywhere in the pipeline: 0 of 58 Python files import the logging module, so a run generates no audit
+    record of what it did.'
+  evidence:
+  - type: code
+    ref: grep -rl 'import logging' --include='*.py' .
+    observed: 0 of 58 files
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-11
+  title: Are monitoring and internal reporting capabilities established to report on  cry
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-13
+  title: Is physical access logged and monitored using an auditable access control system
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-14
+  title: Are processes and technical measures for reporting monitoring system anomalies a
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Organisational log management
+    is out of scope.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-15
+  title: Are all input events (content and metadata) logged and monitored to enable audit
+  answer: 'No'
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Model inputs are not systematically
+    recorded, so a mapping run's exact prompts cannot be reconstructed afterwards.
+  evidence:
+  - type: code
+    ref: absence of structured logging
+    observed: 0 of 58 files import logging
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: LOG-16
+  title: Are all output events (content and metadata) logged and monitored to enable audi
+  answer: 'No'
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Model outputs are not systematically
+    retained separately from the published artefact, so an output cannot be re-parsed or re-checked without
+    re-running the model.
+  evidence:
+  - type: code
+    ref: absence of structured logging
+    observed: 0 of 58 files import logging
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-01
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-02
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-03
+  title: Are processes and procedures defined, implemented, enforced, and evaluated for d
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-04
+  title: Are baseline requirements for Model documentation established and implemented?
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-05
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-06
+  title: Are processes and technical measures defined, implemented, and evaluated to regu
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-07
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-08
+  title: Are checksums regularly calculated and compared using cryptographic hashes of mo
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-09
+  title: 'Are models signed cryptographically and are signatures verified to ensure model '
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-10
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-11
+  title: Is a risk-based evaluation of the model and model serving infrastructure for mod
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-12
+  title: Are processes established to evaluate the risk associated with open models?
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: MDS-13
+  title: 'Are secure model formats and processes for AI model serialization adopted where '
+  answer: NA
+  ssrm: MP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. It neither trains nor fine-tunes
+    a model; it invokes a provider's hosted model. Model security controls sit with the model provider.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-01
+  title: Are policies and procedures established, documented, approved, communicated, app
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-02
+  title: Are Service Management Policies and Procedures established, documented, approved
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-03
+  title: "Is a security incident response plan established, documented, \napproved, communi"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-04
+  title: Are the incident response plans exercised at planned intervals or upon significa
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-05
+  title: Are information security incident metrics established, monitored and reported?
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-06
+  title: Are security-related event triage processes, procedures and technical measures s
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-07
+  title: "Are processes, procedures and technical measures for timely and \neffective respo"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-08
+  title: "Are processes, procedures and technical measures for security \nbreach notificati"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-09
+  title: "Is a secure repository of security incident records established and \nmaintained?"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: SEF-10
+  title: "Are points of contact maintained for applicable regulation authorities, \nnationa"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Security incident management
+    is organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-01
+  title: Are policies and procedures for supply chain risk management established, docume
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-02
+  title: Are policies and procedures established, documented, approved, communicated, app
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-03
+  title: Is the SSRM applied, documented, implemented and managed throughout the supply c
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-04
+  title: Are service customers provided with SSRM guidance detailing information about th
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-05
+  title: Is the shared ownership and applicability of all CSA AICM controls delineated ac
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-06
+  title: Is the SSRM documentation reviewed and validated?
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-07
+  title: Are the portions of the SSRM the organization is responsible for implemented, op
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-08
+  title: Is an inventory of all supply chain relationships maintained and developed?
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-09
+  title: Is a process for establishing a Bill of Material for the service supply chain, d
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-10
+  title: Are risk factors associated with the supply chain relationships periodically rev
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-11
+  title: "Are service agreements required to incorporate at least the following \nmutually "
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-12
+  title: Are supply chain agreements reviewed at least annually or upon significant chang
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-13
+  title: Is there a process for conducting internal assessments at least annually to conf
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-14
+  title: Are policies implemented requiring all service providers throughout the supply c
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-15
+  title: 'Are the organization''s service providers'' IT governance policies and procedures '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: STA-16
+  title: "Is a process for conducting risk-based security assessments of the \nsupply chain"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Supply chain governance is
+    organisational and contractual.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-01
+  title: Are policies and procedures that identify, report, and prioritize the remediatio
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-02
+  title: Are policies and procedures to protect against malware and malicious instruction
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-03
+  title: "Are processes, procedures, and technical measures for the detection \nof vulnerab"
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-04
+  title: Are threat analysis processes and procedures defined, implemented, and evaluated
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-05
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-06
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-07
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-08
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-09
+  title: Are risk-based methods utilized to prioritize vulnerability remediation using an
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-10
+  title: 'Is a risk-based method for the prioritization and mitigation of threats,  used, '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-11
+  title: Are processes defined and implemented for tracking and reporting vulnerability i
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-12
+  title: Are metrics established, monitored, and reported for vulnerability identificatio
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. Threat and vulnerability
+    management programmes are organisational.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: TVM-13
+  title: 'Are processes, procedures, and technical measures to apply guardrails to the AI '
+  answer: 'No'
+  ssrm: OSP
+  implementation: 'The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from
+    a git repository — not a hosted service and not an operating organisation. No guardrails are applied
+    to the AI system within the pipeline: there is no tool allowlist, no bounded turn budget and no sandbox
+    around model invocation.'
+  evidence:
+  - type: code
+    ref: engines/ model invocation
+    observed: no allowedTools/maxTurns equivalent at commit 8ee84fb
+    date: '2026-07-30'
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-01
+  title: Are policies and procedures established, documented, approved, communicated, app
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-02
+  title: Is there a defined, documented, applicable and evaluated list containing approve
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-03
+  title: Is a process defined and implemented to validate endpoint device compatibility w
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-04
+  title: Is an inventory of all endpoints for storing, accessing and processing company d
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-05
+  title: Are processes, procedures, and technical measures defined, implemented and evalu
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-06
+  title: Are all relevant interactive-use endpoints configured to require an automatic lo
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-07
+  title: Are changes to endpoint operating systems, patch levels, and/or applications man
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-08
+  title: 'Is information protected from unauthorized disclosure on managed endpoints with '
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-09
+  title: Are anti-malware detection and prevention technology services configured on mana
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-10
+  title: Are software firewalls properly configured on managed endpoints?
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-11
+  title: Are managed endpoints configured with data loss prevention (DLP) technologies an
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-12
+  title: Are remote geolocation capabilities enabled for all managed mobile endpoints, ac
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-13
+  title: Are processes, procedures, and technical measures defined, implemented, and eval
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+- control: UEM-14
+  title: Are processes, procedures, and technical and/or contractual measures defined, im
+  answer: NA
+  ssrm: OSP
+  implementation: The Security-Standards-Mapping factory is a human-directed BATCH PIPELINE run from a
+    git repository — not a hosted service and not an operating organisation. The pipeline manages no endpoints.
+  customer_responsibilities: Own this control at the operating-organisation level.
+unassessed:
+- control: AIS-09 / AIS-10
+  title: Input and output validation
+  what_it_would_take: 'The pipeline has per-stage `input_validation/` and `output_validation/` directories
+    (structure observed in README + on disk), which LOOKS like a direct fit. I have not read that code,
+    so no answer is recorded. Read the validators in pipeline/mapping_production/*/{input,output}_validation/
+    before answering.
+
+    '
+- control: A&A-02
+  title: Independent audit and assurance assessments
+  what_it_would_take: 'Earlier notes claimed the factory validates its method against human ground truth
+    (AICM 1.0.3 → BSI AI C4). That claim was INFERENCE made without repo access and has not been re-verified
+    against the clone. Find the validation artifact or drop the claim.
+
+    '
+- control: GRC-13 / GRC-14
+  title: Governance of the mapping methodology
+  what_it_would_take: Read Security-Mapping-Selection (separate repo) — the selection meta-methodology.
+open_questions:
+- Assessed as a CHAIN DEPENDENCY at commit 8ee84fb, from a clone of CloudSecurityAlliance-Internal/Security-Standards-Mapping
+  — not owned by us. Findings are evidence-based against that clone, not inferred. The factory has no
+  CI, no structured logging, no pinned inputs and no independent review role; those are recorded as No
+  rather than NA because they are genuinely in scope for a mapping-production pipeline and genuinely absent.

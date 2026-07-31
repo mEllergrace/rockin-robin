@@ -1,0 +1,40 @@
+{
+  "id": "ztaf-harden",
+  "kind": "testing",
+  "purpose": "ZTAF closed loop: honeypot-test the AICM->primitive mapping, log as feedback",
+  "source": "memory: project_ztaf_closed_loop",
+  "inputs": [
+    {
+      "name": "in/mapping.json",
+      "from": "rr-round"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/hardening.json",
+      "hook": "mapping-hardened"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "the mapping survives the rogue-agent honeypot",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "mapping-ready"
+  ]
+}

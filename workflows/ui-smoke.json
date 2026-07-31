@@ -1,0 +1,38 @@
+{
+  "id": "ui-smoke",
+  "kind": "testing",
+  "purpose": "Recurring browser smoke test; prints only when something is wrong",
+  "source": "scripts/ui-smoke-loop.sh",
+  "inputs": [
+    {
+      "name": "in/routes.json",
+      "from": "orchestrator"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/smoke.json",
+      "hook": "smoke-result"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "the owner ends the watch",
+    "endedBy": "owner",
+    "intervalMs": 300000
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  }
+}

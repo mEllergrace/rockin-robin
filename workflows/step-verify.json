@@ -1,0 +1,40 @@
+{
+  "id": "step-verify",
+  "kind": "testing",
+  "purpose": "Verify a completed plan step against its criteria",
+  "source": "docs/design/verification-completion.md",
+  "inputs": [
+    {
+      "name": "in/plan.json",
+      "from": "vision-to-plan"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/verdict.json",
+      "hook": "step-verdict"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "the step passes or is escalated",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "plan-ready"
+  ]
+}

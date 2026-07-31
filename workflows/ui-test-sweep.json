@@ -1,0 +1,41 @@
+{
+  "id": "ui-test-sweep",
+  "kind": "testing",
+  "purpose": "DOM-walker sweep enumerating every interactive element on every route",
+  "source": "CLAUDE.md testing loop step 1",
+  "inputs": [
+    {
+      "name": "in/target.json",
+      "from": "orchestrator"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/findings.json",
+      "hook": "ui-findings-ready"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "every reachable control exercised or explicitly skipped-unsafe",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "gates": [
+    "queue-paused-or-scoped",
+    "backup-taken"
+  ]
+}

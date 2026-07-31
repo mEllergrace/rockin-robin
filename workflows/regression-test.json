@@ -1,0 +1,40 @@
+{
+  "id": "regression-test",
+  "kind": "working",
+  "purpose": "Write the test encoding the issue's acceptance criteria, red first",
+  "source": "CLAUDE.md step 6",
+  "inputs": [
+    {
+      "name": "in/claim.json",
+      "from": "issue-claim"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/test.json",
+      "hook": "regression-test-red"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "a test exists that fails on the current HEAD",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "issue-claimed"
+  ]
+}

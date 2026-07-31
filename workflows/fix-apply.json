@@ -1,0 +1,40 @@
+{
+  "id": "fix-apply",
+  "kind": "working",
+  "purpose": "Fix the product code \u2014 never weaken a test to get green",
+  "source": "CLAUDE.md step 4",
+  "inputs": [
+    {
+      "name": "in/test.json",
+      "from": "regression-test"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/commit.json",
+      "hook": "fix-committed"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "the regression test passes and the suite is green",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "regression-test-red"
+  ]
+}

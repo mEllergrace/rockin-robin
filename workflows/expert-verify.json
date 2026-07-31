@@ -1,0 +1,45 @@
+{
+  "id": "expert-verify",
+  "kind": "testing",
+  "purpose": "EMPIRICAL verification: the expert DISPATCHES the mechanism check to a disposable verification runner on a real kernel and records the minimum version/ABI that satisfies it. The check must NOT run inside the expert's own container - experts are sandboxed under gVisor, which reimplements the kernel (reports 4.19.0-gvisor, no cgroup2 in /proc/filesystems, no /sys/kernel/security/lsm), so an in-container probe measures the sandbox and returns a FALSE NEGATIVE for primitives the host fully supports",
+  "source": "the six expert-* harnesses on CSACLAW (reasoning/citation) + a disposable real-kernel runner (execution); split proven necessary 2026-07-30 by comparing host vs in-gVisor kernel facts",
+  "inputs": [
+    {
+      "name": "in/mapping_candidate.json",
+      "from": "ssm-mapping-run"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    },
+    {
+      "name": "in/kernel_targets.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/verification.json",
+      "hook": "mapping-verified"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "the mechanism claim has been EXECUTED on at least one real kernel, the minimum version/ABI that satisfies it is recorded, and the kernel it was measured on is named in the result",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked",
+      "needs-human"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "mapping-candidate"
+  ]
+}

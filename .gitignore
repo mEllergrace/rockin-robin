@@ -1,0 +1,11 @@
+# Public CSA reference materials are cited, never committed — see docs/ai-caiq/README.md.
+# The filled workbooks (docs/ai-caiq/AI-CAIQ-*.xlsx) are OUR output and ARE committed;
+# only the raw reference/ copies of CSA's own published templates are excluded here.
+docs/ai-caiq/reference/
+
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+.build/
+.swiftpm/

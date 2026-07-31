@@ -1,0 +1,38 @@
+{
+  "id": "spawn-reap",
+  "kind": "working",
+  "purpose": "Reap idle over-cap marked spawns when the engine cannot run its own reaper",
+  "source": "scripts/reap_idle_spawns_loop.ts",
+  "inputs": [
+    {
+      "name": "in/policy.json",
+      "from": "orchestrator"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/reaped.json",
+      "hook": "spawns-reaped"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "no idle over-cap spawn remains",
+    "endedBy": "condition",
+    "intervalMs": 60000
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  }
+}

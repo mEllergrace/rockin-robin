@@ -1,0 +1,20 @@
+{
+  "id": "akcm-emit",
+  "kind": "working",
+  "purpose": "Write the catalog entry to AKCM's entries.yaml - including the kernel version/ABI bound and the verification method, without which a mechanism claim cannot be falsified by a reader",
+  "source": "AKCM catalog-entry-schema.md; gaps 3 and 4 of the 2026-07-30 review",
+  "inputs": [
+    { "name": "in/consensus.json", "from": "mapping-consensus" },
+    { "name": "in/control.json", "from": "orchestrator" }
+  ],
+  "outputs": [
+    { "name": "out/catalog_entry.yaml", "hook": "akcm-entry-written" },
+    { "name": "out/status.json", "hook": null }
+  ],
+  "loop": {
+    "until": "the entry validates against check_catalog_entries.py with a version bound and a verification method present",
+    "endedBy": "condition"
+  },
+  "escalation": { "on": ["failed", "blocked", "needs-human"], "to": "orchestrator" },
+  "requires": ["mapping-consensus-reached"]
+}

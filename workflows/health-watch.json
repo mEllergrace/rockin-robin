@@ -1,0 +1,39 @@
+{
+  "id": "health-watch",
+  "kind": "testing",
+  "purpose": "Overnight watchdog: self-heal via the app's own API, event lines only",
+  "source": "scripts/overnight-watchdog.sh",
+  "inputs": [
+    {
+      "name": "in/thresholds.json",
+      "from": "orchestrator"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/events.json",
+      "hook": "health-events"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "the owner ends the watch",
+    "endedBy": "owner",
+    "intervalMs": 300000
+  },
+  "escalation": {
+    "on": [
+      "engine-unreachable",
+      "stuck-session",
+      "low-memory"
+    ],
+    "to": "human"
+  }
+}

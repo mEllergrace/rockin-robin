@@ -1,0 +1,40 @@
+{
+  "id": "issue-file",
+  "kind": "working",
+  "purpose": "File a real GH issue with concrete evidence BEFORE fixing",
+  "source": "CLAUDE.md testing loop step 6",
+  "inputs": [
+    {
+      "name": "in/checklist-delta.json",
+      "from": "ui-finding-triage"
+    },
+    {
+      "name": "in/control.json",
+      "from": "orchestrator"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out/issue.json",
+      "hook": "issue-filed"
+    },
+    {
+      "name": "out/status.json",
+      "hook": null
+    }
+  ],
+  "loop": {
+    "until": "every broken item has an issue with repro evidence",
+    "endedBy": "condition"
+  },
+  "escalation": {
+    "on": [
+      "failed",
+      "blocked"
+    ],
+    "to": "orchestrator"
+  },
+  "requires": [
+    "checklist-updated"
+  ]
+}
