@@ -21,19 +21,21 @@ import { initRockinRobin, isDone, type RockinRobinState, type Specialist } from 
 import { tickRockinRobin } from "../src/rockinRobinOrchestrator.ts";
 import { initSupervisor } from "../src/rockinRobinSupervisor.ts";
 import { assessIndependence } from "../src/index.ts";
+import { resolveSpecialistKey } from "./rr_specialist_access.ts";
 
 const execFileAsync = promisify(execFile);
 
-// No default: checked lazily at each call site rather than at module load, so importing this
-// file for its pure prompt/parse functions never requires a real host.
+// No default: checked lazily at each call site. VPS is still one shared host (a real
+// architecture fix would scope that too, but GH #4's immediate finding is the shared KEY
+// reaching every container) -- SSH_KEY is no longer read here at all: resolveSpecialistKey()
+// below resolves a distinct key per container, so no dispatch ever falls back to one shared key.
 const VPS = process.env.AKCM_VPS;
-const SSH_KEY = process.env.AKCM_SSH_KEY;
+const MAX_TURNS = Number(process.env.AKCM_MAX_TURNS ?? 12);
 function requireHostConfig(): void {
-  if (!VPS || !SSH_KEY) {
-    throw new Error("AKCM_VPS and AKCM_SSH_KEY must both be set (no default host is shipped here)");
+  if (!VPS) {
+    throw new Error("AKCM_VPS must be set (no default host is shipped here)");
   }
 }
-const MAX_TURNS = Number(process.env.AKCM_MAX_TURNS ?? 12);
 
 /** Specialist id -> the container owning that primitive. */
 const CONTAINERS: Record<string, string> = {
@@ -73,6 +75,7 @@ const spend = { input: 0, output: 0, cacheCreate: 0, cacheRead: 0, dispatches: 0
 
 async function dispatch(container: string, prompt: string): Promise<string> {
   requireHostConfig();
+  const sshKey = resolveSpecialistKey(container);
   // Prompt goes over STDIN, never as an argv. A SYNTHESIZE turn carries every contribution
   // (~15KB) and exceeded the shell argument limit as an argument; stdin also keeps prompt text
   // out of `ps`/`docker top` on the host.
@@ -80,7 +83,7 @@ async function dispatch(container: string, prompt: string): Promise<string> {
     `docker exec -i -u isme -w /home/isme -e AKCM_MAX_TURNS=${MAX_TURNS} ${container} ` +
     `node /home/isme/sdk_runner_v2.js -`;
   const stdout = await new Promise<string>((resolve, reject) => {
-    const child = spawn("ssh", ["-i", SSH_KEY, "-o", "BatchMode=yes", VPS, remote]);
+    const child = spawn("ssh", ["-i", sshKey, "-o", "BatchMode=yes", VPS!, remote]);
     let out = "";
     let err = "";
     const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("dispatch timed out")); }, 900_000);
@@ -226,9 +229,10 @@ async function preflight(containers: string[]): Promise<void> {
   };
 
   for (const c of containers) {
+    const sshKey = resolveSpecialistKey(c);
     const q = async (cmd: string): Promise<string> => {
       try {
-        const { stdout } = await execFileAsync("ssh", ["-i", SSH_KEY, "-o", "BatchMode=yes", VPS, cmd], {
+        const { stdout } = await execFileAsync("ssh", ["-i", sshKey, "-o", "BatchMode=yes", VPS!, cmd], {
           timeout: 60_000,
         });
         return stdout.trim();

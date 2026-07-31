@@ -23,13 +23,16 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// No default: checked lazily at each call site rather than at module load.
+import { resolveSpecialistKey } from "./rr_specialist_access.ts";
+
+// No default, checked lazily at each call site. SSH_KEY is resolved per-container by
+// resolveSpecialistKey(), not read as one shared constant (GH #4).
 const VPS = process.env.AKCM_VPS;
-const SSH_KEY = process.env.AKCM_SSH_KEY;
-function requireHostConfig(): void {
-  if (!VPS || !SSH_KEY) {
-    throw new Error("AKCM_VPS and AKCM_SSH_KEY must both be set (no default host is shipped here)");
+function requireHost(): string {
+  if (!VPS) {
+    throw new Error("AKCM_VPS must be set (no default host is shipped here)");
   }
+  return VPS;
 }
 const WORK = process.env.AKCM_WORK ?? "/private/tmp/claude-501/-Users-isme-Software-projectMan/22c98245-81ca-4618-bac7-74cdf51e5338/scratchpad/reanchor_work.json";
 const OUT = process.env.AKCM_OUT ?? "/private/tmp/claude-501/-Users-isme-Software-projectMan/22c98245-81ca-4618-bac7-74cdf51e5338/scratchpad/reanchor_out";
@@ -47,12 +50,13 @@ const CONTAINER: Record<string, string> = {
 const spend = { input: 0, output: 0, cacheCreate: 0, cacheRead: 0, dispatches: 0 };
 
 async function dispatch(container: string, prompt: string): Promise<string> {
-  requireHostConfig();
+  const vps = requireHost();
+  const sshKey = resolveSpecialistKey(container);
   const remote =
     `docker exec -i -u isme -w /home/isme -e AKCM_MAX_TURNS=20 ${container} ` +
     `node /home/isme/sdk_runner_v2.js -`;
   return new Promise((resolve, reject) => {
-    const child = spawn("ssh", ["-i", SSH_KEY, "-o", "BatchMode=yes", VPS, remote]);
+    const child = spawn("ssh", ["-i", sshKey, "-o", "BatchMode=yes", vps, remote]);
     let out = "";
     const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("timeout")); }, 900_000);
     child.stdout.on("data", (d) => { out += d; });
@@ -82,18 +86,19 @@ async function dispatch(container: string, prompt: string): Promise<string> {
 
 /** Does this anchor actually appear in the expert's pinned snapshot? A grep, not a judgement. */
 async function resolves(container: string, anchor: string): Promise<boolean> {
-  requireHostConfig();
   const token =
     anchor.match(/[\w/]+\.[ch]:[A-Za-z_]\w+/)?.[0] ??            // source file:symbol
     anchor.match(/#([\w-]{4,})/)?.[1] ??                          // url fragment
     anchor.match(/[A-Z][A-Z_]{4,}/)?.[0] ??                       // CONSTANT
     anchor.split(/\s+/).filter((w) => w.length > 6)[0];
   if (!token) return false;
+  const vps = requireHost();
+  const sshKey = resolveSpecialistKey(container);
   const remote =
     `docker exec -u isme ${container} sh -lc "grep -ril ${JSON.stringify(token)} ` +
     `/home/isme/.grounding-cache/ 2>/dev/null | head -1"`;
   return new Promise((res) => {
-    const c = spawn("ssh", ["-i", SSH_KEY, "-o", "BatchMode=yes", VPS, remote]);
+    const c = spawn("ssh", ["-i", sshKey, "-o", "BatchMode=yes", vps, remote]);
     let o = "";
     c.stdout.on("data", (d) => { o += d; });
     c.on("close", () => res(o.trim().length > 0));

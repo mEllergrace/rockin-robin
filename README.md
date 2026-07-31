@@ -58,6 +58,7 @@ This README is the front door, not the reference. For the rest:
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | The engine (`src/`) file by file, the full workflow block library, and every script in `scripts/` |
 | [`docs/ai-caiq/`](docs/ai-caiq/) | The two AI-CAIQ self-assessments (SSM factory, Rockin-Robin itself) and the tooling that fills them |
+| [`docs/PER_CONTAINER_ACCESS_SETUP.md`](docs/PER_CONTAINER_ACCESS_SETUP.md) | Full setup for per-specialist-container SSH access (GH #4) — generate your own keys, nothing here ships one |
 | [`docs/acceptance/`](docs/acceptance/) | Real acceptance-run records |
 | [`docs/spend-ledger.md`](docs/spend-ledger.md) | Measured per-dispatch costs |
 

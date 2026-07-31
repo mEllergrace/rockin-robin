@@ -28,11 +28,11 @@ import {
   type ControlIdentity,
   type Verdict,
 } from "./rr_aicm_round.ts";
+import { resolveSpecialistKey } from "./rr_specialist_access.ts";
 
-// No default: checked lazily inside dispatch() rather than at module load, so importing this
-// file for its pure prompt/parse functions never requires a real host.
+// No default, checked lazily inside dispatch(). SSH_KEY is resolved per-container by
+// resolveSpecialistKey(), not read as one shared constant (GH #4).
 const VPS = process.env.AKCM_VPS;
-const SSH_KEY = process.env.AKCM_SSH_KEY;
 const CORPUS = "/home/isme/.grounding-corpus";
 
 const CORPUS_RULE =
@@ -155,14 +155,15 @@ export function parseBatchLines(raw: string): Map<string, string[]> {
 const spend = { input: 0, output: 0, cacheCreate: 0, cacheRead: 0, dispatches: 0 };
 
 async function dispatch(container: string, prompt: string): Promise<string> {
-  if (!VPS || !SSH_KEY) {
-    throw new Error("AKCM_VPS and AKCM_SSH_KEY must both be set (no default host is shipped here)");
+  if (!VPS) {
+    throw new Error("AKCM_VPS must be set (no default host is shipped here)");
   }
+  const sshKey = resolveSpecialistKey(container);
   const remote =
     `docker exec -i -u isme -w /home/isme -e AKCM_MAX_TURNS=${process.env.AKCM_MAX_TURNS ?? 24} ` +
     `${container} node /home/isme/sdk_runner_v2.js -`;
   return new Promise((resolve, reject) => {
-    const child = spawn("ssh", ["-i", SSH_KEY, "-o", "BatchMode=yes", VPS, remote]);
+    const child = spawn("ssh", ["-i", sshKey, "-o", "BatchMode=yes", VPS, remote]);
     let out = "";
     const timer = setTimeout(() => {
       child.kill("SIGKILL");

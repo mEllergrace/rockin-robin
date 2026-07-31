@@ -18,6 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { assessIndependence } from "../src/rockinRobinWorkflow.ts";
+import { resolveSpecialistKey } from "./rr_specialist_access.ts";
 
 export const PRIMITIVES = ["lsm", "landlock", "seccomp", "cgroups", "capabilities", "lockdown"] as const;
 export const PILLARS = ["identity", "behavior", "data_governance", "segmentation", "incident_response"] as const;
@@ -33,10 +34,10 @@ export const CONTAINER: Record<string, string> = {
 };
 
 export const MAPPER_CONTAINER = process.env.AKCM_MAPPER_CONTAINER ?? "rr-accept-ssm-mapper";
-// No default: checked lazily inside dispatch() rather than at module load, so importing this
-// file for its pure prompt/parse functions (as the test suite does) never requires a real host.
+// No default, checked lazily inside dispatch() -- pure prompt/parse functions (what the test
+// suite imports this file for) must load cleanly with no host configured. SSH_KEY is resolved
+// per-container by resolveSpecialistKey(), not read as one shared constant (GH #4).
 const VPS = process.env.AKCM_VPS;
-const SSH_KEY = process.env.AKCM_SSH_KEY;
 
 const CORPUS = "/home/isme/.grounding-corpus";
 
@@ -342,9 +343,10 @@ export function spendSoFar() {
 }
 
 async function dispatch(container: string, prompt: string): Promise<string> {
-  if (!VPS || !SSH_KEY) {
-    throw new Error("AKCM_VPS and AKCM_SSH_KEY must both be set (no default host is shipped here)");
+  if (!VPS) {
+    throw new Error("AKCM_VPS must be set (no default host is shipped here)");
   }
+  const sshKey = resolveSpecialistKey(container);
   // -w /home/isme is required: the SDK resolves from /home/isme/node_modules and the image
   // WORKDIR is /. Prompt goes over STDIN, never argv — a SYNTHESIZE turn exceeds the argument
   // limit and stdin also keeps prompt text out of `ps`/`docker top`.
@@ -352,7 +354,7 @@ async function dispatch(container: string, prompt: string): Promise<string> {
     `docker exec -i -u isme -w /home/isme -e AKCM_MAX_TURNS=20 ${container} ` +
     `node /home/isme/sdk_runner_v2.js -`;
   return new Promise((resolve, reject) => {
-    const child = spawn("ssh", ["-i", SSH_KEY, "-o", "BatchMode=yes", VPS, remote]);
+    const child = spawn("ssh", ["-i", sshKey, "-o", "BatchMode=yes", VPS, remote]);
     let out = "";
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
