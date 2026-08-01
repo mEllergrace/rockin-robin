@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Rockin-Robin is governed, vendor-agnostic orchestration for multi-agent workflows, compartmentalized authentication, consensus, remote execution, and controlled learning loops.">
+  <meta name="theme-color" content="#10211d">
+  <title>Rockin-Robin — Governed Multi-Agent Orchestration</title>
+  <style>
+    :root {
+      --bg: #f5f2e9;
+      --paper: #fffdf7;
+      --ink: #10211d;
+      --muted: #52615c;
+      --faint: #82908b;
+      --rule: #d8ddd6;
+      --teal: #0b756c;
+      --teal-dark: #07554f;
+      --teal-soft: #dcece7;
+      --orange: #cf653d;
+      --orange-soft: #f6dfd3;
+      --gold: #ad8a3e;
+      --red: #9b3e32;
+      --shadow: 0 24px 70px rgba(29, 50, 42, .10), 0 2px 8px rgba(29, 50, 42, .06);
+      --radius: 22px;
+      --max: 1180px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-snap-type: y proximity; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 12%, rgba(207,101,61,.08), transparent 27rem),
+        radial-gradient(circle at 87% 18%, rgba(11,117,108,.08), transparent 30rem),
+        var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    a { color: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    .site-header {
+      position: fixed;
+      z-index: 80;
+      inset: 0 0 auto 0;
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: color-mix(in srgb, var(--bg) 84%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--rule) 72%, transparent);
+      backdrop-filter: blur(16px);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-weight: 850;
+      letter-spacing: -.025em;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 50% 50% 48% 52%;
+      background: linear-gradient(145deg, var(--ink) 0 55%, var(--orange) 56% 100%);
+      position: relative;
+      transform: rotate(-8deg);
+      box-shadow: inset -3px -4px 0 rgba(255,255,255,.12);
+    }
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      width: 7px;
+      height: 5px;
+      right: -5px;
+      top: 8px;
+      background: var(--gold);
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .header-link {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 9px 12px;
+      border-radius: 999px;
+    }
+    .header-link:hover { color: var(--ink); background: rgba(255,255,255,.48); }
+    .header-cta {
+      text-decoration: none;
+      color: white;
+      background: var(--ink);
+      font-size: 14px;
+      font-weight: 800;
+      padding: 10px 16px;
+      border-radius: 999px;
+      box-shadow: 0 8px 22px rgba(16,33,29,.17);
+    }
+
+    .progress {
+      position: fixed;
+      z-index: 79;
+      left: 0;
+      top: 67px;
+      width: 100%;
+      height: 2px;
+      background: transparent;
+    }
+    .progress > i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--orange), var(--teal));
+      transition: width .15s linear;
+    }
+
+    main { position: relative; }
+    section {
+      min-height: 100svh;
+      scroll-snap-align: start;
+      display: grid;
+      align-items: center;
+      position: relative;
+      padding: 110px 28px 72px;
+      border-bottom: 1px solid rgba(137,151,145,.23);
+      overflow: clip;
+    }
+    .section-inner {
+      width: min(var(--max), 100%);
+      margin: 0 auto;
+      position: relative;
+      z-index: 2;
+    }
+    .hero { min-height: 100svh; }
+    .hero-grid, .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(380px, .98fr);
+      gap: clamp(42px, 7vw, 100px);
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 18px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      font-size: 12px;
+      font-weight: 850;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 0 4px rgba(11,117,108,.12);
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 {
+      max-width: 760px;
+      margin-bottom: 22px;
+      font-size: clamp(48px, 5.4vw, 78px);
+      line-height: .96;
+      letter-spacing: -.065em;
+      font-weight: 900;
+    }
+    h1 em {
+      font-style: normal;
+      color: var(--teal);
+      position: relative;
+      white-space: nowrap;
+    }
+    h1 em::after {
+      content: "";
+      position: absolute;
+      left: 3%; right: 2%; bottom: -.08em;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--orange);
+      transform: rotate(-1deg);
+      opacity: .82;
+    }
+    h2 {
+      margin-bottom: 18px;
+      font-size: clamp(38px, 5vw, 68px);
+      line-height: 1.01;
+      letter-spacing: -.05em;
+      font-weight: 900;
+      max-width: 900px;
+    }
+    h3 { letter-spacing: -.025em; }
+    .lede {
+      max-width: 710px;
+      margin-bottom: 28px;
+      color: var(--muted);
+      font-size: clamp(18px, 2vw, 23px);
+      line-height: 1.55;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0 24px; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 49px;
+      padding: 0 20px;
+      border-radius: 999px;
+      font-weight: 850;
+      text-decoration: none;
+      transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+    .button:hover { transform: translateY(-2px); }
+    .button.primary { color: white; background: var(--teal); box-shadow: 0 12px 26px rgba(11,117,108,.2); }
+    .button.secondary { background: rgba(255,255,255,.62); border: 1px solid var(--rule); }
+    .proof-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+    .proof-row span {
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--rule);
+      color: var(--muted);
+      background: rgba(255,255,255,.42);
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .hero-visual {
+      min-height: 560px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+    .orbit {
+      width: min(520px, 96vw);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      position: relative;
+      background:
+        radial-gradient(circle at 50% 50%, var(--paper) 0 31%, transparent 31.5%),
+        radial-gradient(circle at 50% 50%, transparent 0 48%, rgba(11,117,108,.18) 48.2% 48.6%, transparent 49%),
+        radial-gradient(circle at 50% 50%, transparent 0 68%, rgba(207,101,61,.15) 68.2% 68.6%, transparent 69%);
+    }
+    .orbit-core, .orbit-node {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+    }
+    .orbit-core {
+      inset: 36%;
+      background: var(--ink);
+      color: white;
+      padding: 18px;
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: -.03em;
+    }
+    .orbit-core small { display: block; margin-top: 6px; color: #afc1bb; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; }
+    .orbit-node {
+      width: 130px;
+      min-height: 80px;
+      padding: 12px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      font-weight: 850;
+      font-size: 13px;
+    }
+    .orbit-node small { display: block; margin-top: 4px; color: var(--faint); font-weight: 650; }
+    .orbit-node:nth-of-type(2) { left: 4%; top: 20%; }
+    .orbit-node:nth-of-type(3) { right: 2%; top: 15%; }
+    .orbit-node:nth-of-type(4) { right: 0; bottom: 16%; }
+    .orbit-node:nth-of-type(5) { left: 5%; bottom: 12%; }
+    .orbit-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .orbit-line path { stroke: rgba(11,117,108,.55); stroke-width: 1.6; fill: none; stroke-dasharray: 7 8; }
+
+    .section-intro { max-width: 850px; margin-bottom: 48px; }
+    .section-intro.center { margin-left: auto; margin-right: auto; text-align: center; }
+    .section-intro.center .lede { margin-left: auto; margin-right: auto; }
+    .kicker { color: var(--orange); font-size: 13px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 14px; }
+
+    .card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .card {
+      position: relative;
+      min-height: 235px;
+      padding: 27px;
+      background: rgba(255,253,247,.78);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 38px rgba(29,50,42,.05);
+    }
+    .card .number {
+      width: 38px; height: 38px;
+      display: grid; place-items: center;
+      margin-bottom: 24px;
+      border-radius: 13px;
+      color: white;
+      background: var(--ink);
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .card h3 { margin-bottom: 10px; font-size: 22px; }
+    .card p { color: var(--muted); margin-bottom: 0; }
+    .card.warn .number { background: var(--orange); }
+
+    .contract-shell {
+      background: #10211d;
+      color: #eaf1ee;
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .shell-top {
+      display: flex;
+      gap: 8px;
+      padding: 17px 20px;
+      background: #0b1714;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .shell-top i { width: 10px; height: 10px; border-radius: 50%; background: #53635e; }
+    .shell-top i:nth-child(1) { background: #d36a50; }
+    .shell-top i:nth-child(2) { background: #d0a74c; }
+    .shell-top i:nth-child(3) { background: #4fa46e; }
+    .shell-body { padding: clamp(26px, 4vw, 46px); }
+    .contract-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 20px;
+      align-items: center;
+      margin: 18px 0;
+    }
+    .port-stack { display: grid; gap: 11px; }
+    .port {
+      padding: 13px 15px;
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 12px;
+      background: rgba(255,255,255,.055);
+      font-size: 13px;
+      color: #c8d7d2;
+    }
+    .port strong { color: white; }
+    .contract-core {
+      width: 170px;
+      min-height: 160px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 20px;
+      border-radius: 28px;
+      background: var(--teal);
+      color: white;
+      font-weight: 900;
+      letter-spacing: -.025em;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.15);
+    }
+    .contract-core small { color: #c9eee8; display: block; margin-top: 6px; font-weight: 650; font-size: 11px; }
+    .contract-note {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(255,255,255,.1);
+      color: #aebfba;
+      font-size: 14px;
+    }
+
+    .diagram {
+      min-height: 500px;
+      position: relative;
+      border: 1px solid var(--rule);
+      border-radius: 28px;
+      background: rgba(255,253,247,.72);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .diagram::before {
+      content: "";
+      position: absolute; inset: 0;
+      background-image: radial-gradient(rgba(11,117,108,.16) 1px, transparent 1px);
+      background-size: 22px 22px;
+      mask-image: linear-gradient(to bottom, #000, transparent 96%);
+    }
+    .flow-node {
+      position: absolute;
+      width: 150px;
+      min-height: 92px;
+      display: grid;
+      place-items: center;
+      padding: 15px;
+      text-align: center;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: 18px;
+      box-shadow: 0 13px 35px rgba(16,33,29,.08);
+      font-weight: 850;
+      z-index: 2;
+    }
+    .flow-node small { display: block; color: var(--faint); font-weight: 650; margin-top: 5px; }
+    .flow-node.teal { background: var(--teal); color: white; border-color: var(--teal); }
+    .flow-node.teal small { color: #c5e8e2; }
+    .flow-node.orange { border-color: rgba(207,101,61,.45); box-shadow: inset 0 0 0 3px var(--orange-soft), 0 13px 35px rgba(16,33,29,.08); }
+    .flow-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    .flow-svg path { fill: none; stroke: var(--teal); stroke-width: 2.2; marker-end: url(#arrow); }
+    .flow-svg .soft { stroke: rgba(11,117,108,.35); stroke-dasharray: 7 7; }
+    .hook-label {
+      position: absolute;
+      z-index: 3;
+      padding: 5px 8px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      border-radius: 999px;
+      font: 750 11px ui-monospace, monospace;
+    }
+
+    .consensus-wrap { display: grid; grid-template-columns: 1fr .75fr; gap: 28px; align-items: stretch; }
+    .consensus-stage {
+      position: relative;
+      min-height: 560px;
+      border-radius: 28px;
+      background: #10211d;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .consensus-stage::after {
+      content: "";
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 52% 48%, rgba(11,117,108,.32), transparent 32%);
+    }
+    .reviewer, .mapper-node, .verdict-node {
+      position: absolute;
+      z-index: 3;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      border-radius: 18px;
+      font-weight: 850;
+    }
+    .reviewer {
+      width: 128px; min-height: 74px;
+      background: #f8f5ec;
+      color: var(--ink);
+      border: 1px solid rgba(255,255,255,.15);
+    }
+    .reviewer small { color: var(--faint); display: block; font-size: 10px; margin-top: 3px; }
+    .mapper-node {
+      width: 154px; height: 154px;
+      left: 50%; top: 50%; transform: translate(-50%, -50%);
+      color: white;
+      background: var(--teal);
+      border-radius: 50%;
+    }
+    .verdict-node {
+      width: 148px; min-height: 92px;
+      right: 5%; bottom: 6%;
+      color: white;
+      background: var(--orange);
+    }
+    .reviewer.r1 { left: 6%; top: 8%; }
+    .reviewer.r2 { right: 6%; top: 8%; }
+    .reviewer.r3 { left: 6%; bottom: 8%; }
+    .reviewer.r4 { right: 6%; bottom: 28%; }
+    .consensus-lines { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; }
+    .consensus-lines line { stroke: rgba(104,210,194,.55); stroke-width: 2; }
+    .principles { display: grid; gap: 14px; }
+    .principle {
+      padding: 22px;
+      border-radius: 20px;
+      border: 1px solid var(--rule);
+      background: rgba(255,253,247,.74);
+    }
+    .principle b { display: block; margin-bottom: 6px; font-size: 18px; }
+    .principle span { color: var(--muted); }
+
+    .learn-stage {
+      display: grid;
+      grid-template-columns: .92fr 1.08fr;
+      gap: 38px;
+      align-items: center;
+    }
+    .loop-list { display: grid; gap: 12px; counter-reset: learn; }
+    .loop-step {
+      position: relative;
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      gap: 14px;
+      align-items: center;
+      padding: 16px;
+      border: 1px solid var(--rule);
+      border-radius: 17px;
+      background: rgba(255,253,247,.76);
+    }
+    .loop-step::before {
+      counter-increment: learn;
+      content: counter(learn);
+      width: 42px; height: 42px;
+      display: grid; place-items: center;
+      border-radius: 50%;
+      color: white;
+      background: var(--ink);
+      font-weight: 900;
+    }
+    .loop-step:nth-child(3)::before { background: var(--orange); }
+    .loop-step:nth-child(5)::before { background: var(--teal); }
+    .loop-step b { display: block; font-size: 17px; }
+    .loop-step span { color: var(--muted); font-size: 14px; }
+    .tree-card {
+      min-height: 610px;
+      position: relative;
+      border-radius: 34px;
+      overflow: hidden;
+      background: linear-gradient(165deg, #eef3eb, #d8e5dc);
+      border: 1px solid #ced9d0;
+      box-shadow: var(--shadow);
+    }
+    .tree-card::before {
+      content: "";
+      position: absolute; inset: auto 0 0;
+      height: 28%;
+      background: linear-gradient(180deg, transparent, rgba(48,83,64,.13));
+    }
+    .tree-svg { width: 100%; height: 100%; position: absolute; inset: 0; }
+    .tree-svg .trunk { fill: none; stroke: #775541; stroke-width: 19; stroke-linecap: round; }
+    .tree-svg .branch { fill: none; stroke: #775541; stroke-width: 11; stroke-linecap: round; }
+    .tree-svg .leaf { fill: #448463; }
+    .tree-svg .leaf.alt { fill: #6ca27e; }
+    .tree-svg .dead { fill: #b48b68; opacity: .58; transform-origin: center; animation: pruneLeaf 8s ease-in-out infinite; }
+    .tree-svg .data-dot { fill: var(--orange); animation: dataPulse 3.4s ease-in-out infinite; }
+    .tree-label {
+      position: absolute;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(255,253,247,.9);
+      color: var(--ink);
+      font: 800 11px ui-monospace, monospace;
+      box-shadow: 0 6px 18px rgba(16,33,29,.09);
+    }
+    @keyframes pruneLeaf { 0%, 58% { opacity: .58; transform: translate(0,0) rotate(0); } 72%, 100% { opacity: 0; transform: translate(22px,70px) rotate(80deg); } }
+    @keyframes dataPulse { 0%,100% { opacity: .45; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.25); } }
+
+    .remote-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+    .participant {
+      min-height: 220px;
+      position: relative;
+      padding: 24px 20px;
+      border-radius: 22px;
+      border: 1px solid var(--rule);
+      background: rgba(255,253,247,.78);
+      text-align: center;
+    }
+    .participant-icon {
+      width: 70px; height: 70px;
+      display: grid; place-items: center;
+      margin: 0 auto 20px;
+      border-radius: 22px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      font: 900 24px ui-monospace, monospace;
+    }
+    .participant:nth-child(3) .participant-icon { background: var(--orange-soft); color: var(--orange); }
+    .participant h3 { font-size: 19px; margin-bottom: 8px; }
+    .participant p { color: var(--muted); font-size: 14px; margin: 0; }
+    .same-contract {
+      margin-top: 24px;
+      padding: 20px 24px;
+      border-radius: 20px;
+      background: var(--ink);
+      color: white;
+      text-align: center;
+      font-weight: 850;
+      letter-spacing: -.01em;
+    }
+    .same-contract code { color: #a9e5db; }
+
+    .auth-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(340px, .92fr);
+      gap: 28px;
+      align-items: stretch;
+    }
+    .auth-chain {
+      position: relative;
+      padding: 30px;
+      border-radius: 27px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      box-shadow: var(--shadow);
+    }
+    .auth-chain::before {
+      content: "";
+      position: absolute;
+      left: 49px;
+      top: 70px;
+      bottom: 54px;
+      width: 2px;
+      background: linear-gradient(var(--orange), var(--teal));
+      opacity: .45;
+    }
+    .auth-step {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 16px;
+      align-items: start;
+      padding: 10px 0 17px;
+    }
+    .auth-step:last-child { padding-bottom: 0; }
+    .auth-step .step-mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 15px;
+      color: white;
+      background: var(--ink);
+      border: 4px solid var(--paper);
+      font: 900 12px ui-monospace, monospace;
+      box-shadow: 0 5px 16px rgba(16,33,29,.14);
+    }
+    .auth-step:nth-child(2n) .step-mark { background: var(--teal); }
+    .auth-step:nth-child(3n) .step-mark { background: var(--orange); }
+    .auth-step h3 { margin: 3px 0 5px; font-size: 18px; }
+    .auth-step p { margin: 0; color: var(--muted); font-size: 14px; }
+    .auth-boundary {
+      position: relative;
+      overflow: hidden;
+      padding: 30px;
+      border-radius: 27px;
+      background:
+        radial-gradient(circle at 92% 8%, rgba(207,101,61,.24), transparent 17rem),
+        linear-gradient(145deg, #10211d, #173c34);
+      color: white;
+      box-shadow: var(--shadow);
+    }
+    .auth-boundary h3 { margin-bottom: 10px; font-size: 27px; }
+    .auth-boundary > p { color: #c7d7d1; margin-bottom: 24px; }
+    .secret-ref {
+      margin-bottom: 21px;
+      padding: 16px 17px;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 17px;
+      background: rgba(255,255,255,.07);
+      color: #d7ebe4;
+      font: 750 12px/1.7 ui-monospace, monospace;
+    }
+    .secret-ref .missing { color: #ffb18f; }
+    .boundary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .boundary-item {
+      min-height: 112px;
+      padding: 15px;
+      border-radius: 15px;
+      background: rgba(255,255,255,.07);
+      border: 1px solid rgba(255,255,255,.12);
+    }
+    .boundary-item b { display: block; margin-bottom: 5px; font-size: 13px; }
+    .boundary-item span { display: block; color: #b9cdc6; font-size: 12px; line-height: 1.45; }
+    .auth-effect {
+      grid-column: 1 / -1;
+      margin-top: 19px;
+      padding: 18px 20px;
+      border-left: 4px solid var(--orange);
+      border-radius: 0 16px 16px 0;
+      background: var(--orange-soft);
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 780;
+    }
+
+    .governance-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 28px; align-items: stretch; }
+    .ledger {
+      padding: 28px;
+      border-radius: 27px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      box-shadow: var(--shadow);
+    }
+    .ledger-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    .ledger-head h3 { margin: 0; font-size: 24px; }
+    .live-pill { padding: 6px 9px; border-radius: 999px; background: #e3f1e8; color: #2f7250; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+    .ledger-row {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--rule);
+      font-size: 13px;
+    }
+    .ledger-row:last-child { border-bottom: 0; }
+    .seq { color: var(--faint); font-family: ui-monospace, monospace; }
+    .event b { display: block; }
+    .event small { color: var(--muted); }
+    .state { font-size: 11px; font-weight: 900; padding: 5px 8px; border-radius: 999px; background: var(--teal-soft); color: var(--teal-dark); }
+    .state.warn { background: var(--orange-soft); color: var(--red); }
+    .governance-list { display: grid; gap: 15px; }
+    .governance-item {
+      padding: 22px;
+      border-radius: 20px;
+      background: rgba(255,253,247,.73);
+      border: 1px solid var(--rule);
+    }
+    .governance-item h3 { font-size: 18px; margin-bottom: 6px; }
+    .governance-item p { color: var(--muted); margin: 0; font-size: 14px; }
+
+    .workflow-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .workflow-card {
+      min-height: 180px;
+      position: relative;
+      padding: 21px;
+      border: 1px solid var(--rule);
+      border-radius: 20px;
+      background: rgba(255,253,247,.76);
+      transition: transform .2s ease, box-shadow .2s ease;
+    }
+    .workflow-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(16,33,29,.08); }
+    .workflow-card .type { color: var(--orange); font: 850 11px ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; }
+    .workflow-card h3 { margin: 13px 0 8px; font-size: 19px; }
+    .workflow-card p { color: var(--muted); font-size: 13px; margin-bottom: 0; }
+    .workflow-card .hook { position: absolute; left: 20px; bottom: 18px; font: 750 10px ui-monospace, monospace; color: var(--teal-dark); }
+
+    .final { text-align: center; }
+    .final .section-inner { max-width: 930px; }
+    .final h2 { margin-left: auto; margin-right: auto; font-size: clamp(45px, 7vw, 86px); }
+    .final .lede { margin-left: auto; margin-right: auto; }
+    .final .actions { justify-content: center; }
+    .fineprint { color: var(--faint); font-size: 13px; margin-top: 28px; }
+
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity .65s ease, transform .65s ease; }
+    .reveal.visible { opacity: 1; transform: none; }
+
+    @media (max-width: 980px) {
+      .hero-grid, .split, .learn-stage, .consensus-wrap, .auth-stage, .governance-grid { grid-template-columns: 1fr; }
+      .hero-visual { min-height: 470px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .remote-grid, .workflow-grid { grid-template-columns: repeat(2, 1fr); }
+      .section-intro { margin-bottom: 34px; }
+      .consensus-stage { min-height: 520px; }
+      .tree-card { min-height: 540px; }
+    }
+    @media (max-width: 680px) {
+      html { scroll-snap-type: none; }
+      .site-header { padding: 0 14px; height: 60px; }
+      .progress { top: 59px; }
+      .header-link { display: none; }
+      section { min-height: auto; padding: 95px 18px 64px; }
+      .hero { min-height: 100svh; }
+      h1 { font-size: clamp(45px, 14vw, 68px); }
+      h1 em { white-space: normal; }
+      .hero-grid { gap: 28px; }
+      .hero-visual { min-height: 390px; }
+      .orbit { width: 370px; max-width: 104vw; }
+      .orbit-node { width: 103px; min-height: 66px; font-size: 11px; }
+      .orbit-core { inset: 34%; font-size: 13px; }
+      .contract-row { grid-template-columns: 1fr; }
+      .contract-core { width: 100%; min-height: 110px; }
+      .diagram { min-height: 600px; }
+      .flow-node { width: 128px; font-size: 12px; }
+      .remote-grid, .workflow-grid, .boundary-grid { grid-template-columns: 1fr; }
+      .consensus-stage { min-height: 600px; }
+      .reviewer { width: 108px; }
+      .mapper-node { width: 126px; height: 126px; }
+      .verdict-node { width: 120px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Rockin-Robin home"><span class="brand-mark" aria-hidden="true"></span>Rockin-Robin</a>
+    <nav class="header-actions" aria-label="Primary navigation">
+      <a class="header-link" href="#contract">Contract</a>
+      <a class="header-link" href="#learning">Learning loop</a>
+      <a class="header-link" href="#authentication">Authentication</a>
+      <a class="header-link" href="#workflows">Workflows</a>
+      <a class="header-cta" href="https://github.com/mEllergrace/rockin-robin">View repository ↗</a>
+    </nav>
+  </header>
+  <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+
+  <main>
+    <section class="hero" id="top" data-section="0">
+      <div class="section-inner hero-grid">
+        <div class="reveal">
+          <p class="eyebrow">Governed multi-agent orchestration</p>
+          <h1>Let agents change.<br><em>Keep the contract.</em></h1>
+          <p class="lede">Rockin-Robin coordinates remote agents, local models, shell scripts, and humans through one small file contract—then proves what was dispatched, what returned, and why the workflow moved.</p>
+          <div class="actions">
+            <a class="button primary" href="#contract">See the contract <span aria-hidden="true">↓</span></a>
+            <a class="button secondary" href="#workflows">Explore real workflows</a>
+          </div>
+          <div class="proof-row" aria-label="Product properties">
+            <span>Vendor-agnostic</span><span>Default-deny transitions</span><span>Bounded loops</span><span>Evidence-backed</span>
+          </div>
+        </div>
+        <div class="hero-visual reveal" aria-label="Rockin-Robin participant orbit diagram">
+          <div class="orbit">
+            <svg class="orbit-line" viewBox="0 0 520 520" aria-hidden="true"><path d="M115 145 C180 180 205 210 260 260 M405 135 C355 175 315 205 260 260 M420 400 C350 350 315 315 260 260 M110 410 C170 355 210 315 260 260"/></svg>
+            <div class="orbit-core">ONE CONTRACT<small>inputs → outputs</small></div>
+            <div class="orbit-node">Remote agent<small>any vendor</small></div>
+            <div class="orbit-node">Local model<small>same slot</small></div>
+            <div class="orbit-node">Shell script<small>zero tokens</small></div>
+            <div class="orbit-node">Human<small>when needed</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="problem" data-section="1">
+      <div class="section-inner">
+        <div class="section-intro reveal">
+          <p class="kicker">The actual problem</p>
+          <h2>Agentic systems usually fail at the seams.</h2>
+          <p class="lede">The model is rarely the hard part. The hard part is replacing it, composing its work, proving what happened, and stopping the loop when “it looks fine” is not evidence.</p>
+        </div>
+        <div class="card-grid">
+          <article class="card warn reveal"><span class="number">01</span><h3>Vendor glue becomes architecture</h3><p>Launch, resume, polling, and session formats leak into the orchestrator until every participant change becomes a rewrite.</p></article>
+          <article class="card reveal"><span class="number">02</span><h3>Self-reports become “proof”</h3><p>The same participant that performed the work controls the log used to claim the work happened. That is corroboration—not an audit trail.</p></article>
+          <article class="card reveal"><span class="number">03</span><h3>Loops stop on agent judgment</h3><p>“Done” becomes whatever the acting model says it means. Rockin-Robin requires an owner or measurable condition to end a loop.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="contract" data-section="2">
+      <div class="section-inner split">
+        <div class="reveal">
+          <p class="kicker">The participant contract</p>
+          <h2>Inputs in. Outputs out. Nothing else leaks through.</h2>
+          <p class="lede">Each participant declares the files it reads and writes. The orchestrator does not need its SDK, session ID, prompt format, or restart ritual.</p>
+          <div class="proof-row"><span>Any number of ports</span><span>Any order</span><span>Paths stay inside the workspace</span></div>
+        </div>
+        <div class="contract-shell reveal">
+          <div class="shell-top"><i></i><i></i><i></i></div>
+          <div class="shell-body">
+            <div class="contract-row">
+              <div class="port-stack">
+                <div class="port"><strong>in/task.json</strong><br>work to perform</div>
+                <div class="port"><strong>in/control.json</strong><br>bounded instructions</div>
+                <div class="port"><strong>in/context/</strong><br>declared evidence</div>
+              </div>
+              <div class="contract-core">PARTICIPANT<small>agent, CLI, model, script, human</small></div>
+              <div class="port-stack">
+                <div class="port"><strong>out/result.json</strong><br>work product</div>
+                <div class="port"><strong>out/status.json</strong><br>state + signals</div>
+              </div>
+            </div>
+            <p class="contract-note">Change the participant without changing the orchestration contract. The slot remains stable while the implementation behind it evolves.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="composition" data-section="3">
+      <div class="section-inner">
+        <div class="section-intro center reveal">
+          <p class="kicker">Composition</p>
+          <h2>Workflows are graphs, not prompt folklore.</h2>
+          <p class="lede">Outputs satisfy named hooks. Blocks requiring those hooks wait. Illegal orders, missing producers, ambiguous hooks, and cycles are refused before execution.</p>
+        </div>
+        <div class="diagram reveal">
+          <svg class="flow-svg" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
+            <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#0b756c"/></marker></defs>
+            <path d="M190 125 C320 125 320 230 435 230"/><path d="M190 375 C320 375 320 270 435 270"/><path d="M565 250 C690 250 695 140 820 140"/><path class="soft" d="M565 270 C690 290 700 380 820 380"/>
+          </svg>
+          <div class="flow-node" style="left:7%; top:13%">Collect evidence<small>satisfies <span class="mono">evidence-ready</span></small></div>
+          <div class="flow-node" style="left:7%; bottom:13%">Prune corpus<small>satisfies <span class="mono">corpus-clean</span></small></div>
+          <div class="flow-node teal" style="left:43%; top:39%">Test expert<small>requires both hooks</small></div>
+          <div class="flow-node orange" style="right:7%; top:16%">Publish adapter<small>benchmark improved</small></div>
+          <div class="flow-node" style="right:7%; bottom:13%">Escalate<small>blocked or failed</small></div>
+          <span class="hook-label" style="left:27%; top:26%">evidence-ready</span>
+          <span class="hook-label" style="left:27%; bottom:25%">corpus-clean</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="consensus" data-section="4">
+      <div class="section-inner">
+        <div class="section-intro reveal">
+          <p class="kicker">Independent consensus</p>
+          <h2>Contribute alone. Synthesize together. Review without herd bias.</h2>
+          <p class="lede">Specialists see only the context needed for their turn. The mapper sees all contributions. Reviewers see the candidate and their own contribution—but not peer votes already cast.</p>
+        </div>
+        <div class="consensus-wrap">
+          <div class="consensus-stage reveal">
+            <svg class="consensus-lines" viewBox="0 0 700 560" preserveAspectRatio="none" aria-hidden="true"><line x1="110" y1="80" x2="350" y2="280"/><line x1="590" y1="80" x2="350" y2="280"/><line x1="110" y1="480" x2="350" y2="280"/><line x1="590" y1="355" x2="350" y2="280"/><line x1="420" y1="330" x2="600" y2="490"/></svg>
+            <div class="reviewer r1">Specialist A<small>own primitive</small></div>
+            <div class="reviewer r2">Specialist B<small>own primitive</small></div>
+            <div class="reviewer r3">Specialist C<small>own primitive</small></div>
+            <div class="reviewer r4">Specialist D<small>own primitive</small></div>
+            <div class="mapper-node">SYNTHESIZE<br><small>one candidate</small></div>
+            <div class="verdict-node">VERDICT<br><small>+ dissent</small></div>
+          </div>
+          <div class="principles reveal">
+            <div class="principle"><b>Independence by omission</b><span>Peers’ contributions and votes are not merely hidden by instruction; they are absent from the reviewer context.</span></div>
+            <div class="principle"><b>Dissent remains evidence</b><span>A passing threshold does not erase objections. Correlated reviewers are disclosed instead of inflated into fake independence.</span></div>
+            <div class="principle"><b>Rounds are bounded</b><span>Consensus ends the item. Otherwise a new round starts until the configured cap, then the item is marked unresolved.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="learning" data-section="5">
+      <div class="section-inner">
+        <div class="section-intro reveal">
+          <p class="kicker">Governed learning</p>
+          <h2>Collect. Read. Prune. Test. Repeat.</h2>
+          <p class="lede">Rockin-Robin can improve remote experts without pretending every model can be weight-trained. Container experts refine their grounded corpus; tunable models can run a separate adapter-and-benchmark loop.</p>
+        </div>
+        <div class="learn-stage">
+          <div class="loop-list reveal">
+            <div class="loop-step"><div><b>Ingest</b><span>Pull pinned sources, observations, and accepted evidence into the expert’s working corpus.</span></div></div>
+            <div class="loop-step"><div><b>Read</b><span>Exercise the expert against the material so gaps and overclaims become observable.</span></div></div>
+            <div class="loop-step"><div><b>Prune</b><span>Remove stale, contradictory, redundant, or unresolvable content instead of endlessly accumulating context.</span></div></div>
+            <div class="loop-step"><div><b>Test</b><span>Score against objective checks—such as whether a cited anchor actually exists in the pinned snapshot.</span></div></div>
+            <div class="loop-step"><div><b>Loop</b><span>Repeat until the standard is met or the round cap is reached. The agent never declares itself trained enough.</span></div></div>
+          </div>
+          <div class="tree-card reveal">
+            <svg class="tree-svg" viewBox="0 0 620 650" aria-label="A decision tree being refined by collection and pruning">
+              <path class="trunk" d="M310 620 C312 510 307 420 320 330 C330 260 330 185 317 105"/>
+              <path class="branch" d="M319 400 C255 360 205 315 156 245"/><path class="branch" d="M321 355 C380 325 430 275 475 205"/><path class="branch" d="M317 270 C270 236 238 185 220 130"/><path class="branch" d="M320 235 C375 205 404 162 421 105"/>
+              <g><circle class="leaf" cx="151" cy="235" r="43"/><circle class="leaf alt" cx="110" cy="198" r="29"/><circle class="leaf" cx="190" cy="186" r="34"/><circle class="leaf alt" cx="218" cy="132" r="40"/><circle class="leaf" cx="178" cy="105" r="24"/></g>
+              <g><circle class="leaf" cx="480" cy="203" r="42"/><circle class="leaf alt" cx="514" cy="160" r="30"/><circle class="leaf" cx="442" cy="144" r="36"/><circle class="leaf alt" cx="421" cy="102" r="35"/></g>
+              <g><circle class="leaf alt" cx="318" cy="92" r="42"/><circle class="leaf" cx="278" cy="65" r="27"/><circle class="leaf" cx="355" cy="58" r="30"/></g>
+              <circle class="dead" cx="542" cy="248" r="22"/><circle class="dead" cx="78" cy="272" r="19"/><circle class="dead" cx="385" cy="124" r="16"/>
+              <circle class="data-dot" cx="94" cy="166" r="7"/><circle class="data-dot" cx="463" cy="118" r="7" style="animation-delay:.7s"/><circle class="data-dot" cx="281" cy="44" r="7" style="animation-delay:1.3s"/>
+            </svg>
+            <span class="tree-label" style="left:6%; top:18%">collect signal</span>
+            <span class="tree-label" style="right:5%; top:37%">prune weak branch</span>
+            <span class="tree-label" style="left:39%; bottom:8%">objective test</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="remote" data-section="6">
+      <div class="section-inner">
+        <div class="section-intro center reveal">
+          <p class="kicker">Remote agentics</p>
+          <h2>Different participants. Same slot. Separate boundaries.</h2>
+          <p class="lede">Each participant can run in its own container and workspace. Credentials stay as references until a launcher injects them at execution time.</p>
+        </div>
+        <div class="remote-grid">
+          <article class="participant reveal"><div class="participant-icon">AI</div><h3>Hosted agent</h3><p>Claude or another managed agent runtime.</p></article>
+          <article class="participant reveal"><div class="participant-icon">CLI</div><h3>Vendor CLI</h3><p>A different session model behind the same file contract.</p></article>
+          <article class="participant reveal"><div class="participant-icon">$</div><h3>Shell process</h3><p>A plain <code>sh</code> loop can be a first-class participant.</p></article>
+          <article class="participant reveal"><div class="participant-icon">H</div><h3>Human</h3><p>A governed escalation target, not an afterthought.</p></article>
+        </div>
+        <div class="same-contract reveal"><code>read declared inputs → perform work → write declared outputs</code></div>
+      </div>
+    </section>
+
+    <section id="authentication" data-section="7">
+      <div class="section-inner">
+        <div class="section-intro reveal">
+          <p class="kicker">Compartmentalized authentication</p>
+          <h2>Let each agent authenticate without handing it the neighborhood.</h2>
+          <p class="lede">What looks like a key obfuscator is actually a combined security effect: the workflow carries only a secret reference, the launcher delivers authentication material directly to one destination, and container plus transition boundaries prevent that identity from becoming cross-agent access.</p>
+        </div>
+        <div class="auth-stage">
+          <div class="auth-chain reveal">
+            <div class="auth-step"><span class="step-mark">01</span><div><h3>Reference, never value</h3><p>The contract contains a secret name and purpose. There is no credential-value field for the orchestrator to read, log, serialize, or forward.</p></div></div>
+            <div class="auth-step"><span class="step-mark">02</span><div><h3>Resolve outside the workflow</h3><p>A launcher resolves the named secret at execution time. The participant observes whether authentication succeeded, not the long-term credential itself.</p></div></div>
+            <div class="auth-step"><span class="step-mark">03</span><div><h3>Deliver through stdin</h3><p>Authorization codes are streamed into the selected container session rather than placed in SSH, Docker, or tmux command arguments where process inspection could expose them.</p></div></div>
+            <div class="auth-step"><span class="step-mark">04</span><div><h3>Refuse persistent credential env</h3><p>Provisioning rejects token-, secret-, password-, API-key-, and credential-shaped environment variables so keys are not baked into container configuration or exposed by <code>docker inspect</code>.</p></div></div>
+            <div class="auth-step"><span class="step-mark">05</span><div><h3>Confine the authenticated identity</h3><p>The destination gets its own container and workspace, dropped capabilities, no-new-privileges, only its own mount, and no network unless that participant explicitly requires it.</p></div></div>
+            <div class="auth-step"><span class="step-mark">06</span><div><h3>Authentication is not authority</h3><p>Default-deny transition policy prevents an authenticated participant from steering a peer, inventing a workflow switch, or escalating itself into a different role.</p></div></div>
+          </div>
+          <aside class="auth-boundary reveal">
+            <h3>The agent can work.<br>The key cannot wander.</h3>
+            <p>Each control removes a different route by which credentials or authority could leak across the orchestration fabric.</p>
+            <div class="secret-ref">SecretRef {<br>&nbsp;&nbsp;name: "expert-auth",<br>&nbsp;&nbsp;purpose: "authenticate specialist"<br>&nbsp;&nbsp;<span class="missing">// no value field exists</span><br>}</div>
+            <div class="boundary-grid">
+              <div class="boundary-item"><b>No orchestrator copy</b><span>The control plane coordinates use of a secret it cannot possess.</span></div>
+              <div class="boundary-item"><b>No peer workspace</b><span>Shared and nested workspaces are structurally refused.</span></div>
+              <div class="boundary-item"><b>No ambient network</b><span>Connectivity is opt-in per participant rather than inherited by all.</span></div>
+              <div class="boundary-item"><b>No lateral steering</b><span>Source, destination, and workflow must match an explicit transition rule.</span></div>
+            </div>
+          </aside>
+          <div class="auth-effect reveal">One participant can authenticate and work without the orchestrator or peer agents receiving its credential—and without authentication becoming permission to cross participant boundaries.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="governance" data-section="8">
+      <div class="section-inner">
+        <div class="section-intro reveal">
+          <p class="kicker">Proof and control</p>
+          <h2>The orchestrator owns the evidence.</h2>
+          <p class="lede">A participant’s log can support the record, but it cannot define the record. Dispatches are issued first, bound by nonce, reconciled afterward, and written to a tamper-evident audit chain.</p>
+        </div>
+        <div class="governance-grid">
+          <div class="ledger reveal">
+            <div class="ledger-head"><h3>Dispatch ledger</h3><span class="live-pill">verified chain</span></div>
+            <div class="ledger-row"><span class="seq">#041</span><span class="event"><b>dispatch</b><small>expert-landlock / test</small></span><span class="state">issued</span></div>
+            <div class="ledger-row"><span class="seq">#042</span><span class="event"><b>turn-complete</b><small>nonce echoed, output bound</small></span><span class="state">matched</span></div>
+            <div class="ledger-row"><span class="seq">#043</span><span class="event"><b>authorization-refused</b><small>self-transition not permitted</small></span><span class="state warn">alert</span></div>
+            <div class="ledger-row"><span class="seq">#044</span><span class="event"><b>intervention</b><small>participant restarted, attempt 1/3</small></span><span class="state">bounded</span></div>
+          </div>
+          <div class="governance-list reveal">
+            <div class="governance-item"><h3>Default-deny movement</h3><p>Participants cannot steer peers or invent an undeclared next workflow.</p></div>
+            <div class="governance-item"><h3>Infrastructure-only recovery</h3><p>The supervisor may restart a participant or grant access. It cannot alter contributions, mappings, or votes.</p></div>
+            <div class="governance-item"><h3>Human escalation remains explicit</h3><p>Unknown, failed, blocked, and needs-human states are surfaced instead of quietly reading as “nothing to do.”</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflows" data-section="9">
+      <div class="section-inner">
+        <div class="section-intro center reveal">
+          <p class="kicker">What it already models</p>
+          <h2>Not one workflow. A workflow language.</h2>
+          <p class="lede">The checked-in blocks span planning, queue execution, issue lifecycles, consensus mapping, live verification, playtest refinement, agent relay, and expert training.</p>
+        </div>
+        <div class="workflow-grid">
+          <article class="workflow-card reveal"><span class="type">Planning</span><h3>Vision → plan</h3><p>Generate epics and steps until every epic is actionable.</p><span class="hook">plan-ready</span></article>
+          <article class="workflow-card reveal"><span class="type">Operations</span><h3>Queue tick</h3><p>Plan, detect completions, and reconcile the live set on cadence.</p><span class="hook">dispatch-made</span></article>
+          <article class="workflow-card reveal"><span class="type">Coordination</span><h3>Claim before work</h3><p>Hard-gate issue ownership before parallel agents touch the backlog.</p><span class="hook">issue-claimed</span></article>
+          <article class="workflow-card reveal"><span class="type">Verification</span><h3>Live verify</h3><p>Require a fresh deployment before testing the running result.</p><span class="hook">live-verified</span></article>
+          <article class="workflow-card reveal"><span class="type">Consensus</span><h3>Mapping review</h3><p>Reconcile counters, preserve dissent, and state reviewer independence.</p><span class="hook">consensus-reached</span></article>
+          <article class="workflow-card reveal"><span class="type">Learning</span><h3>Expert trainer</h3><p>Ingest, prune, and retest grounded knowledge against known answers.</p><span class="hook">standard-met</span></article>
+          <article class="workflow-card reveal"><span class="type">Adaptation</span><h3>Playtest refine</h3><p>Turn real signal into proposed criteria for human approval.</p><span class="hook">criteria-refined</span></article>
+          <article class="workflow-card reveal"><span class="type">Relay</span><h3>Agent comms</h3><p>Alternate participants through a declared communication channel.</p><span class="hook">peer-replied</span></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="final" id="start" data-section="10">
+      <div class="section-inner reveal">
+        <p class="eyebrow">Rockin-Robin</p>
+        <h2>Build systems that can learn without becoming ungovernable.</h2>
+        <p class="lede">Keep participants replaceable. Keep workflows composable. Keep evidence outside the audited party. Keep every loop bounded by something stronger than the agent’s confidence.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/mEllergrace/rockin-robin">Open the repository ↗</a>
+          <a class="button secondary" href="https://github.com/mEllergrace/rockin-robin/blob/main/docs/ARCHITECTURE.md">Read the architecture ↗</a>
+        </div>
+        <p class="fineprint">MIT licensed · File-driven · Vendor-agnostic · Mapped to CSA AICM controls</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const progress = document.getElementById('progressBar');
+
+      function updateProgress() {
+        const max = document.documentElement.scrollHeight - innerHeight;
+        progress.style.width = `${max > 0 ? (scrollY / max) * 100 : 0}%`;
+      }
+
+      const revealObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) entry.target.classList.add('visible');
+        });
+      }, { threshold: .13 });
+      document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+      addEventListener('scroll', updateProgress, { passive: true });
+      addEventListener('resize', updateProgress);
+      updateProgress();
+    })();
+  </script>
+</body>
+</html>
